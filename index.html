@@ -5,119 +5,189 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>일용직 판정 도구</title>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<link href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css" rel="stylesheet">
 <style>
+/* 모노톤 디자인 (홈페이지 폴더의 모노톤.md 기준, 10-1 가시성 보완 적용) */
 :root{
-  --bg:#f6f7f9; --panel:#ffffff; --text:#1c2230; --muted:#667085; --line:#e3e6eb;
-  --accent:#2f6fde; --accent-soft:#e8f0fd; --warn:#c2410c; --warn-soft:#fdeee5;
-  --ok:#15803d; --ok-soft:#e6f4ea; --shadow:0 1px 2px rgba(16,24,40,.06),0 4px 16px rgba(16,24,40,.06);
+  color-scheme:light dark;
+  --bg:   light-dark(#ffffff,#0b0b0b);
+  --ink:  light-dark(#000000,#f2f2f2);
+  --mute: light-dark(#555555,#ababab);
+  --line: light-dark(#e3e3e3,#262626);
+  --soft: light-dark(#f5f5f5,#151515);
+  --acc:  light-dark(#a4161a,#e0565a);
+  --sky:  light-dark(#1f8fd8,#5ec0f5);
+  --gap:clamp(32px,5vw,72px);
+  --font:"Pretendard","Helvetica Neue",Helvetica,Arial,"Apple SD Gothic Neo","Noto Sans KR","Malgun Gothic",sans-serif;
 }
-@media (prefers-color-scheme: dark){
-  :root:not([data-theme="light"]){
-    --bg:#13161c; --panel:#1b1f27; --text:#e6e8ec; --muted:#9aa3b2; --line:#2c323d;
-    --accent:#6c9cf0; --accent-soft:#1f2b42; --warn:#fb923c; --warn-soft:#3a2416;
-    --ok:#4ade80; --ok-soft:#173022; --shadow:0 1px 2px rgba(0,0,0,.3);
-  }
-}
-:root[data-theme="dark"]{
-  --bg:#13161c; --panel:#1b1f27; --text:#e6e8ec; --muted:#9aa3b2; --line:#2c323d;
-  --accent:#6c9cf0; --accent-soft:#1f2b42; --warn:#fb923c; --warn-soft:#3a2416;
-  --ok:#4ade80; --ok-soft:#173022; --shadow:0 1px 2px rgba(0,0,0,.3);
-}
-*{box-sizing:border-box}
-body{margin:0;background:var(--bg);color:var(--text);
-  font:14px/1.55 "Pretendard","Malgun Gothic","Apple SD Gothic Neo",system-ui,sans-serif}
-.wrap{max-width:1180px;margin:0 auto;padding:28px 16px 60px}
-h1{font-size:22px;margin:0 0 4px}
-.sub{color:var(--muted);margin:0 0 20px}
-.drop{border:2px dashed var(--line);border-radius:14px;background:var(--panel);padding:38px 16px;
-  text-align:center;cursor:pointer;transition:.15s;box-shadow:var(--shadow)}
-.drop.over{border-color:var(--accent);background:var(--accent-soft)}
-.drop b{font-size:16px}
-.drop small{display:block;color:var(--muted);margin-top:6px}
-.rule{margin-top:14px;padding:12px 14px;border-radius:10px;background:var(--panel);border:1px solid var(--line);color:var(--muted);font-size:13px}
-.rule strong{color:var(--text)}
-.bar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:22px 0 12px}
-.bar .file{font-weight:600}
-.bar .src{color:var(--muted);font-size:13px}
+:root[data-theme="light"]{color-scheme:light}
+:root[data-theme="dark"]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);
+  font:400 16px/1.7 var(--font);letter-spacing:.01em;word-break:keep-all;-webkit-font-smoothing:antialiased}
+.strip{background:#000;color:#fff;text-align:center;font-size:13px;font-weight:600;letter-spacing:.24em;padding:8px 16px}
+.wrap{max-width:1240px;margin:0 auto;padding:var(--gap) max(5vw,16px)}
+h1{font-size:clamp(32px,4.4vw,46px);font-weight:300;letter-spacing:.04em;line-height:1.3;margin:0 0 6px}
+.sub{color:var(--mute);font-size:14px;line-height:1.6;letter-spacing:.04em;margin:0 0 clamp(24px,4vw,40px)}
+h2{font-size:clamp(24px,2.6vw,30px);font-weight:400;letter-spacing:.16em;line-height:1.3;margin:0;
+  border-left:4px solid var(--sky);padding-left:14px}
+strong{font-weight:600}
 .spacer{flex:1}
-button,.btn{font:inherit;border:1px solid var(--line);background:var(--panel);color:var(--text);
-  padding:7px 14px;border-radius:8px;cursor:pointer}
-button:hover{border-color:var(--accent)}
-button.primary{background:var(--accent);border-color:var(--accent);color:#fff}
-button.primary:hover{filter:brightness(1.06)}
-.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px;margin-bottom:14px}
-.card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:14px 16px;box-shadow:var(--shadow)}
-.card .k{color:var(--muted);font-size:12.5px}
-.card .v{font-size:24px;font-weight:700;margin-top:2px}
-.card.warn .v{color:var(--warn)}
-.card.ok .v{color:var(--ok)}
-.filters{display:flex;flex-wrap:wrap;gap:12px;align-items:center;margin-bottom:10px}
-input[type=search],input[type=number],select{font:inherit;color:var(--text);background:var(--panel);
-  border:1px solid var(--line);border-radius:8px;padding:6px 10px}
-input[type=search]{min-width:200px}
-label.chk{display:flex;gap:6px;align-items:center;cursor:pointer}
-.tablebox{background:var(--panel);border:1px solid var(--line);border-radius:12px;overflow:auto;box-shadow:var(--shadow)}
-table{border-collapse:collapse;width:100%;font-size:13px}
-th,td{padding:8px 10px;border-bottom:1px solid var(--line);text-align:left;white-space:nowrap}
-th{position:sticky;top:0;background:var(--panel);font-weight:600;color:var(--muted);cursor:pointer;user-select:none}
-th.num,td.num{text-align:right}
-tr:last-child td{border-bottom:0}
-.tag{display:inline-block;padding:2px 9px;border-radius:999px;font-size:12px;font-weight:600}
-.tag.warn{background:var(--warn-soft);color:var(--warn)}
-.tag.ok{background:var(--ok-soft);color:var(--ok)}
-.basis{font-size:11.5px;color:var(--muted)}
-.note{color:var(--warn);font-size:12px;white-space:normal;min-width:160px}
-.notes{margin:10px 0;padding:10px 14px;border-radius:10px;background:var(--warn-soft);color:var(--warn);font-size:13px}
-.notes:empty{display:none}
 .hidden{display:none!important}
 
-.selftest{margin:0 0 16px;padding:14px 16px;border-radius:12px;background:var(--panel);border:1px solid var(--line);box-shadow:var(--shadow)}
-.st-head{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
-.st-formula{color:var(--muted);font-size:12.5px;margin:4px 0 10px}
-.st-table{box-shadow:none}
+/* 구획: 밝은 회색 바탕 + 위 검은 선 */
+.sect{background:var(--soft);border-top:1px solid var(--ink);padding:28px clamp(20px,3vw,36px) 32px;margin-top:var(--gap)}
+.sect.first{margin-top:0}
+#result{padding-inline:clamp(20px,2vw,24px)}
+.rule p{margin:20px 0 0;font-size:16px}
+.rule p.hint{margin-top:8px;font-size:14px;line-height:1.6;color:var(--mute)}
+.st-head{display:flex;align-items:baseline;gap:8px 20px;flex-wrap:wrap}
+.st-formula{color:var(--mute);font-size:14px;line-height:1.6;margin:16px 0 18px}
 .st-table th{cursor:default}
 
-.tabs{display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin:6px 0 10px;border-bottom:1px solid var(--line)}
-.tabs button{border:0;border-bottom:2px solid transparent;border-radius:0;background:none;padding:8px 12px;color:var(--muted);font-weight:600}
-.tabs button.active{color:var(--accent);border-bottom-color:var(--accent)}
-.tabs button:hover{color:var(--text)}
-.caption{margin:0 0 10px;color:var(--muted);font-size:12.5px}
-tr.total td{font-weight:700;background:var(--accent-soft)}
-/* modal */
-.overlay{position:fixed;inset:0;background:rgba(10,14,22,.55);display:flex;align-items:flex-start;justify-content:center;
+/* 파일 올리는 칸 */
+.drop{border:1px dashed var(--ink);background:var(--bg);padding:48px 16px;margin-top:24px;
+  text-align:center;cursor:pointer;transition:border-color .2s,background .2s}
+.drop:hover{background:var(--soft)}
+.drop.over{border:1px solid var(--sky);outline:1px solid var(--sky)}
+.drop b{font-size:20px;font-weight:500;letter-spacing:.02em;line-height:1.4}
+.drop small{display:block;color:var(--mute);font-size:14px;margin-top:6px}
+
+/* 버튼 */
+button{font:inherit;font-size:14px;letter-spacing:.06em;padding:8px 14px;min-height:40px;border:1px solid var(--line);
+  border-radius:0;background:var(--bg);color:var(--ink);cursor:pointer;transition:border-color .2s,background .2s}
+button:hover{border-color:var(--ink)}
+button.primary{background:var(--ink);border-color:var(--ink);color:var(--bg);font-weight:500}
+button.primary:hover{background:var(--mute);border-color:var(--mute)}
+:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
+
+/* 결과 머리 */
+.bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:20px 0 24px}
+.bar .info{flex:1 1 280px;margin-right:12px}
+.bar .file{display:block;font-size:17px;font-weight:500;line-height:1.4;overflow-wrap:anywhere}
+.bar .src{display:block;color:var(--mute);font-size:14px;line-height:1.6;margin-top:6px}
+
+/* 검은 패널 */
+.board{display:grid;grid-template-columns:1fr 1fr;gap:24px clamp(24px,5vw,72px);align-items:center;
+  background:#000;color:#fff;border-top:4px solid #5ec0f5;padding:28px clamp(20px,3vw,36px)}
+.board .lbl{font-size:14px;letter-spacing:.08em;color:#ccc}
+.board .val{color:#5ec0f5;font-size:clamp(60px,8.5vw,96px);font-weight:300;line-height:1;letter-spacing:-.01em;margin-top:14px}
+.board .val small{font-size:20px;font-weight:400;color:#fff;margin-left:8px;letter-spacing:.04em}
+.board dl{margin:0}
+.board dl div{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:baseline;gap:0 12px;padding:12px 0;border-bottom:1px solid #2a2a2a}
+.board dl div:last-child{border-bottom:0}
+.board dt{font-size:14px;color:#ccc}
+.board dd{margin:0 0 0 auto;font-size:19px;letter-spacing:-.01em;font-variant-numeric:tabular-nums}
+
+/* 경고: 빨강 글자만 */
+.notes{margin-top:18px;color:var(--acc);font-size:14px;line-height:1.6}
+.notes:empty{display:none}
+
+/* 탭: 칸 나눔 + 선택 시 흑백 반전 */
+.tabs{display:grid;grid-template-columns:repeat(3,1fr);border-top:1px solid var(--ink);margin:32px 0 20px}
+.tabs button{font-size:18px;border:0;border-bottom:1px solid var(--line);text-align:left;padding:16px;min-height:72px}
+.tabs button+button{border-left:1px solid var(--line)}
+.tabs button:hover{background:var(--soft)}
+.tabs button.active{background:var(--ink);color:var(--bg);font-weight:500;box-shadow:inset 0 -4px 0 var(--sky)}
+.tabs button:focus-visible{outline-offset:-6px;outline-color:var(--sky)}
+.filters{display:flex;flex-wrap:wrap;gap:12px 24px;align-items:center;margin-bottom:12px}
+.meta{display:flex;gap:24px;align-items:flex-end;justify-content:space-between;margin-bottom:8px}
+.caption{margin:0;color:var(--mute);font-size:14px;line-height:1.6}
+#viewCount{flex:none;margin-left:auto;white-space:nowrap}
+
+/* 입력칸 */
+input[type=search],input[type=number],select{font:inherit;font-size:16px;color:var(--ink);background:var(--bg);
+  border:1px solid var(--line);border-bottom:1px solid var(--ink);border-radius:0;padding:9px 12px;min-height:44px;transition:border-color .2s}
+select option{background:var(--bg);color:var(--ink)}
+input[type=search]:focus,input[type=number]:focus,select:focus{outline:none;border-color:var(--sky);border-bottom:2px solid var(--sky);padding-bottom:8px}
+input:disabled,select:disabled{color:var(--mute);background:var(--soft);border-bottom-color:var(--line)}
+input[type=search]{width:280px;max-width:100%}
+input[type=checkbox]{width:18px;height:18px;margin:0;accent-color:var(--ink)}
+label.chk{display:flex;gap:8px;align-items:center;cursor:pointer;font-size:14px;font-weight:500;letter-spacing:.04em;min-height:40px}
+
+/* 표 */
+.tablebox{background:var(--bg);border:1px solid var(--line);overflow:auto}
+table{border-collapse:collapse;width:100%;font-size:15px;line-height:1.5;letter-spacing:0;font-variant-numeric:tabular-nums}
+th,td{padding:12px 6px;border-bottom:1px solid var(--line);text-align:left;white-space:nowrap;vertical-align:top}
+th:first-child,td:first-child{padding-left:16px}
+th:last-child,td:last-child{padding-right:16px}
+th{background:var(--bg);font-size:14px;font-weight:400;letter-spacing:.04em;color:var(--mute);
+  border-bottom-color:var(--ink);cursor:pointer;user-select:none}
+#thead th:hover{color:var(--ink)}
+th.num,td.num{text-align:right}
+td.num{letter-spacing:-.01em;font-weight:500}
+tr:last-child td{border-bottom:0}
+tbody tr:not(.total):hover td{background:var(--soft)}
+td.empty{text-align:center;color:var(--mute);padding:32px 16px}
+.tag{font-weight:500;white-space:nowrap}
+.tag.warn{color:var(--acc);font-weight:600}
+#stBadge{font-size:14px}
+.basis{font-size:14px;font-weight:400;letter-spacing:.01em;color:var(--mute)}
+td.note{color:var(--acc);font-size:14px;white-space:normal;min-width:108px}
+#tbody .tag.warn{display:inline-block;white-space:normal;width:5.8em}
+tr.total td{background:var(--ink);color:var(--bg);font-weight:600;font-size:17px;padding-block:16px}
+tr.total td.num:nth-child(n+4){color:light-dark(#5ec0f5,#1f8fd8)}
+tr.total .basis{color:inherit}
+
+/* 시트 확인 창 */
+.overlay{position:fixed;inset:0;background:rgba(0,0,0,.6);display:flex;align-items:flex-start;justify-content:center;
   padding:40px 16px;overflow:auto;z-index:50}
-.modal{background:var(--panel);color:var(--text);border-radius:14px;width:100%;max-width:820px;box-shadow:0 20px 60px rgba(0,0,0,.35);
-  border:1px solid var(--line)}
-.modal header{padding:18px 22px 6px}
-.modal header h2{margin:0;font-size:18px}
-.modal .body{padding:6px 22px 8px}
-.modal footer{padding:14px 22px 18px;display:flex;gap:10px;justify-content:flex-end;border-top:1px solid var(--line);margin-top:10px;align-items:center}
-.modal footer .q{margin-right:auto;font-weight:600}
-.role{border:1px solid var(--line);border-radius:12px;padding:14px;margin:12px 0}
-.role h3{margin:0 0 6px;font-size:15px}
-.msg{font-size:13px;margin:0 0 10px;padding:8px 10px;border-radius:8px;background:var(--accent-soft)}
-.msg.warn{background:var(--warn-soft);color:var(--warn)}
-.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px}
-.grid label{display:flex;flex-direction:column;gap:3px;font-size:12.5px;color:var(--muted)}
+.modal{background:var(--bg);color:var(--ink);width:100%;max-width:900px;border:1px solid var(--ink)}
+.modal header{padding:28px clamp(16px,3vw,32px) 4px}
+.modal .body{padding:0 clamp(16px,3vw,32px)}
+.modal footer{padding:20px clamp(16px,3vw,32px) 28px;display:flex;flex-wrap:wrap;gap:12px 8px;justify-content:flex-end;align-items:center}
+.modal footer .q{flex:1 1 300px;font-weight:500}
+.role{background:var(--soft);border-top:1px solid var(--ink);padding:20px clamp(16px,2.4vw,24px) 24px;margin-top:24px}
+.role h3{margin:0 0 6px;font-size:17px;font-weight:500;letter-spacing:.02em;line-height:1.4}
+.msg{font-size:14px;line-height:1.6;margin:0 0 18px;color:var(--mute)}
+.msg.warn{color:var(--acc)}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:16px 20px}
+.grid label{display:flex;flex-direction:column;justify-content:flex-end;gap:6px;font-size:14px;font-weight:500;letter-spacing:.04em;line-height:1.5}
 .grid select,.grid input{width:100%}
-.preview{margin-top:10px;max-height:170px;overflow:auto;border:1px solid var(--line);border-radius:8px}
-.preview table{font-size:12px}
+.preview{margin-top:20px;max-height:220px;overflow:auto;border:1px solid var(--line);background:var(--bg)}
+.preview:empty{display:none}
+.preview table{font-size:14px}
 .preview th{cursor:default}
-.preview td,.preview th{padding:4px 8px}
-.preview th.hl-name{color:var(--accent)} .preview th.hl-date{color:var(--ok)}
+.preview td,.preview th{padding:8px 12px}
+.preview th.hl-name,.preview th.hl-date{color:var(--ink);font-weight:600;box-shadow:inset 0 -3px 0 var(--sky)}
+
+@media (max-width:900px){.board{grid-template-columns:1fr}}
+@media (max-width:600px){
+  .strip{letter-spacing:.14em}
+  h2{letter-spacing:.12em}
+  .tabs{grid-template-columns:1fr}
+  .tabs button{font-size:16px;min-height:60px}
+  .tabs button+button{border-left:0}
+  .bar button{flex:1 1 auto}
+  input[type=search]{width:100%}
+  .drop b{font-size:17px}
+}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+@media print{
+  :root{color-scheme:light}
+  .strip,.drop,.filters,.tabs,.bar button{display:none}
+  .sect{background:#fff}
+  .board{background:#fff;color:#000;border:1px solid #000}
+  .board .val,.board .val small,.board .lbl,.board dt{color:#000}
+  .board dl div{border-color:#e3e3e3}
+  h2{border-left-color:#000}
+  .tablebox{overflow:visible}
+  tr.total td,tr.total td.num:nth-child(n+4){background:#fff;color:#000;border-top:1px solid #000}
+}
 </style>
 </head>
 <body>
+<div class="strip">TAX &amp; ACCOUNTING TOOLKIT · SUNNY</div>
 <div class="wrap">
   <h1>일용직 판정 도구</h1>
   <p class="sub">엑셀 파일을 끌어다 놓으면 일용직 근무 자료와 고객개요 시트를 읽어 사람별 근무기간을 계산합니다. 파일은 이 브라우저 안에서만 처리되며 외부로 전송되지 않습니다.</p>
 
-  <div class="selftest">
+  <div class="sect first selftest">
     <div class="st-head">
-      <strong>일용근로 소득세 계산식 자동 확인</strong>
+      <h2>계산식 자동 확인</h2>
       <span id="stBadge" class="tag"></span>
     </div>
-    <div class="st-formula">소득세 = (일당 − 150,000) × 6% × 45%, 원 미만 버림, 1,000원 미만이면 0 · 지방소득세 = 소득세 × 10%</div>
+    <div class="st-formula">일용근로 소득세 = (일당 − 150,000) × 6% × 45%, 원 미만 버림, 1,000원 미만이면 0 · 지방소득세 = 소득세 × 10%</div>
     <div class="tablebox st-table">
       <table>
         <thead><tr><th class="num">일당(시험값)</th><th class="num">기대 소득세</th><th class="num">계산 소득세</th><th class="num">계산 지방소득세</th><th>결과</th></tr></thead>
@@ -126,45 +196,57 @@ tr.total td{font-weight:700;background:var(--accent-soft)}
     </div>
   </div>
 
-  <div id="drop" class="drop" tabindex="0">
-    <b>엑셀 파일(.xlsx / .xls)을 여기에 끌어다 놓으세요</b>
-    <small>또는 클릭해서 파일 선택</small>
-    <input id="file" type="file" accept=".xlsx,.xlsm,.xls,.csv" class="hidden">
+  <div class="sect">
+    <h2>파일 올리기</h2>
+    <div id="drop" class="drop" tabindex="0">
+      <b>엑셀 파일(.xlsx / .xls)을 여기에 끌어다 놓으세요</b>
+      <small>또는 클릭해서 파일 선택</small>
+      <input id="file" type="file" accept=".xlsx,.xlsm,.xls,.csv" class="hidden">
+    </div>
   </div>
 
-  <div class="rule">
-    <strong>판정 기준</strong> — 사람별로 <strong>기준일</strong>(고객개요의 입사일, 없으면 첫 근무일)부터 <strong>마지막 근무일</strong>까지의 기간이
-    <strong>3개월 이상</strong>이면 <span class="tag warn">일용직 아님(상용 검토)</span>, 미만이면 <span class="tag ok">일용직</span>.
-    기간은 양 끝일을 포함해 역(曆)월로 셉니다. (예: 1/10 ~ 4/9 = 3개월 → 상용 검토, 1/10 ~ 4/8 = 2개월 30일 → 일용직)
+  <div class="sect rule">
+    <h2>판정 기준</h2>
+    <p>사람별로 <strong>기준일</strong>(고객개요의 입사일, 없으면 첫 근무일)부터 <strong>마지막 근무일</strong>까지의 기간이
+      <strong>3개월 이상</strong>이면 <span class="tag warn">일용직 아님(상용 검토)</span>, 미만이면 <strong>일용직</strong>.</p>
+    <p class="hint">기간은 양 끝일을 포함해 역(曆)월로 셉니다. (예: 1/10 ~ 4/9 = 3개월 → 상용 검토, 1/10 ~ 4/8 = 2개월 30일 → 일용직)</p>
   </div>
 
-  <section id="result" class="hidden">
+  <section id="result" class="sect hidden">
+    <h2>판정 결과</h2>
     <div class="bar">
-      <span class="file" id="fileName"></span>
-      <span class="src" id="srcInfo"></span>
-      <span class="spacer"></span>
+      <div class="info">
+        <span class="file" id="fileName"></span>
+        <span class="src" id="srcInfo"></span>
+      </div>
       <button id="btnRemap">시트·열 다시 선택</button>
       <button id="btnExport" class="primary">결과 엑셀 내려받기</button>
     </div>
-    <div class="cards">
-      <div class="card"><div class="k">전체 인원</div><div class="v" id="nTotal">0</div></div>
-      <div class="card warn"><div class="k">일용직 아님(상용 검토)</div><div class="v" id="nWarn">0</div></div>
-      <div class="card ok"><div class="k">일용직</div><div class="v" id="nOk">0</div></div>
-      <div class="card"><div class="k">입사일 적용 인원</div><div class="v" id="nHire">0</div></div>
-      <div class="card"><div class="k">일용직 소득세 / 지방소득세 합계</div><div class="v" id="nTax">-</div></div>
+    <div class="board">
+      <div>
+        <div class="lbl">일용직 아님(상용 검토)</div>
+        <div class="val"><span id="nWarn">0</span><small>명</small></div>
+      </div>
+      <dl>
+        <div><dt>전체 인원</dt><dd id="nTotal">0</dd></div>
+        <div><dt>일용직</dt><dd id="nOk">0</dd></div>
+        <div><dt>입사일 적용 인원</dt><dd id="nHire">0</dd></div>
+        <div><dt>일용직 소득세 / 지방소득세 합계</dt><dd id="nTax">-</dd></div>
+      </dl>
     </div>
     <div class="notes" id="notes"></div>
     <div class="tabs" role="tablist">
       <button data-view="person" class="active">사람별 판정표</button>
       <button data-view="month">월별 합계 (원천4 집계용)</button>
       <button data-view="day">근무일별 표</button>
-      <span class="spacer"></span>
-      <span class="basis" id="viewCount"></span>
     </div>
-    <p class="caption hidden" id="viewCaption"></p>
     <div class="filters" id="filters">
-      <input type="search" id="q" placeholder="성명 검색">
+      <input type="search" id="q" placeholder="성명 검색" aria-label="성명 검색">
       <label class="chk"><input type="checkbox" id="onlyWarn"> 상용 검토 대상만 보기</label>
+    </div>
+    <div class="meta">
+      <p class="caption hidden" id="viewCaption"></p>
+      <span class="basis" id="viewCount"></span>
     </div>
     <div class="tablebox">
       <table>
@@ -829,7 +911,7 @@ function renderTable(){
     if (x==null && y==null) return 0; if (x==null) return 1; if (y==null) return -1;
     return (typeof x==='number' && typeof y==='number' ? x-y : String(x).localeCompare(String(y),'ko')) * sortDir; });
   let html = list.map(r=>'<tr>'+V.cols.map(c=>`<td class="${c.num?'num':''} ${c.cls||''}">${c.h(r)}</td>`).join('')+'</tr>').join('');
-  if (!list.length) html = `<tr><td colspan="${V.cols.length}" style="text-align:center;color:var(--muted);padding:24px">${V.empty}</td></tr>`;
+  if (!list.length) html = `<tr><td colspan="${V.cols.length}" class="empty">${V.empty}</td></tr>`;
   else if (V.total) html += '<tr class="total">'+V.total(list).map((v,i)=>`<td class="${V.cols[i].num?'num':''}">${v}</td>`).join('')+'</tr>';
   $('tbody').innerHTML = html;
   $('viewCount').textContent = view==='month' ? `${list.length}개월` : `${list.length}${view==='day'?'건':'명'}`;

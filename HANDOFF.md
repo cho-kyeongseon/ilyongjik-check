@@ -4,10 +4,13 @@
 - 2026-11-08: 일용직 판정 도구 첫 버전(index.html) 작성, GitHub·Vercel 배포.
 - 2026-11-12: USB 폴더와 GitHub 저장소(main) 연결 상태 확인 — 내용 동일.
   Vercel Git 연동 확인(main 푸시마다 자동 배포). .gitignore, CLAUDE.md, HANDOFF.md 추가.
+- 2026-12-26: 화면 디자인을 모노톤으로 변경(홈페이지 폴더의 모노톤.md 기준, 10-1 가시성 보완 적용).
+  흑백 + 하늘색 포인트, 빨강은 상용 검토·경고에만. 결과 요약 카드는 검은 패널 하나로 합침.
+  판정·세액 계산 코드는 바꾸지 않음. 가상 자료로 결과 표 3개·시트 확인 창·폰·어두운 화면 확인.
 
 ## 현재 상태
 - index.html 한 파일로 동작하며 배포 중: https://ilyongjik-check.vercel.app
-- 알려진 오류 없음. 이번 세션에서 index.html 코드는 바꾸지 않았음.
+- 알려진 오류 없음.
 
 ## 남은 일
 - 정해진 다음 작업 없음. 새 요청이 생기면 여기에 적는다.
@@ -17,6 +20,7 @@
 - USB(exFAT)라 다른 PC나 다른 드라이브 문자에서 git이 "dubious ownership" 오류를 내면:
   `git config --global --add safe.directory '<드라이브>:/주말수업/일용직'`
 - 엑셀 읽기 라이브러리(SheetJS 0.18.5)를 cdnjs에서 불러오므로 인터넷 연결이 필요하다.
+  글꼴(Pretendard)도 jsdelivr에서 불러오며, 안 되면 맑은 고딕으로 보인다.
 
 ## 실행 방법
 - 설치할 것 없음. index.html을 브라우저로 열거나 배포 주소에 접속한다.
