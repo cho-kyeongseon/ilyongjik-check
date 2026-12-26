@@ -44,6 +44,9 @@ strong{font-weight:600}
 .st-head{display:flex;align-items:baseline;gap:8px 20px;flex-wrap:wrap}
 .st-formula{color:var(--mute);font-size:14px;line-height:1.6;margin:16px 0 18px}
 .st-table th{cursor:default}
+.opts{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:16px 24px;margin-top:20px}
+.opts label{display:flex;flex-direction:column;gap:6px;font-size:14px;font-weight:500;letter-spacing:.04em}
+.opts select{width:100%}
 
 /* 파일 올리는 칸 */
 .drop{border:1px dashed var(--ink);background:var(--bg);padding:48px 16px;margin-top:24px;
@@ -129,6 +132,9 @@ tr.total td{background:var(--ink);color:var(--bg);font-weight:600;font-size:17px
 tr.total td.num:nth-child(n+4){color:light-dark(#5ec0f5,#1f8fd8)}
 tr.total .basis{color:inherit}
 
+/* 맨 아래 세법 기준일 */
+.lawnote{margin-top:var(--gap);border-top:1px solid var(--line);padding-top:16px;font-size:13px;line-height:1.6;letter-spacing:.04em;color:var(--mute)}
+
 /* 시트 확인 창 */
 .overlay{position:fixed;inset:0;background:rgba(0,0,0,.6);display:flex;align-items:flex-start;justify-content:center;
   padding:40px 16px;overflow:auto;z-index:50}
@@ -187,10 +193,10 @@ tr.total .basis{color:inherit}
       <h2>계산식 자동 확인</h2>
       <span id="stBadge" class="tag"></span>
     </div>
-    <div class="st-formula">일용근로 소득세 = (일당 − 150,000) × 6% × 45%, 원 미만 버림, 1,000원 미만이면 0 · 지방소득세 = 소득세 × 10%</div>
+    <div class="st-formula">일용근로 소득세 = (일당 − 150,000) × 6% × 45%, 하루씩 계산해 지급 1회분을 합산 · 합계가 1,000원 미만이면 0 · 지방소득세 = 소득세 × 10% · 각각 10원 미만 버림</div>
     <div class="tablebox st-table">
       <table>
-        <thead><tr><th class="num">일당(시험값)</th><th class="num">기대 소득세</th><th class="num">계산 소득세</th><th class="num">계산 지방소득세</th><th>결과</th></tr></thead>
+        <thead><tr><th>시험 조건</th><th class="num">기대 소득세</th><th class="num">계산 소득세</th><th class="num">기대 지방소득세</th><th class="num">계산 지방소득세</th><th>결과</th></tr></thead>
         <tbody id="stBody"></tbody>
       </table>
     </div>
@@ -207,9 +213,22 @@ tr.total .basis{color:inherit}
 
   <div class="sect rule">
     <h2>판정 기준</h2>
-    <p>사람별로 <strong>기준일</strong>(고객개요의 입사일, 없으면 첫 근무일)부터 <strong>마지막 근무일</strong>까지의 기간이
-      <strong>3개월 이상</strong>이면 <span class="tag warn">일용직 아님(상용 검토)</span>, 미만이면 <strong>일용직</strong>.</p>
-    <p class="hint">기간은 양 끝일을 포함해 역(曆)월로 셉니다. (예: 1/10 ~ 4/9 = 3개월 → 상용 검토, 1/10 ~ 4/8 = 2개월 30일 → 일용직)</p>
+    <div class="opts">
+      <label>하는 일
+        <select id="optJob">
+          <option value="general">일반 (3개월 기준)</option>
+          <option value="construction">건설공사 (1년 기준)</option>
+          <option value="cargo">하역작업 (기간 기준 없음)</option>
+        </select></label>
+      <label>일당 지급 방식
+        <select id="optPay">
+          <option value="month">한 달분을 모아서 지급</option>
+          <option value="day">일한 날마다 지급</option>
+        </select></label>
+    </div>
+    <p id="ruleText"></p>
+    <p class="hint" id="ruleHint"></p>
+    <p class="hint">한 달분을 모아서 지급하면 하루 세액이 1,000원 미만이어도 그달 합계로 징수 여부를 정합니다. 지급일이 아니라 근무한 달을 기준으로 묶습니다.</p>
   </div>
 
   <section id="result" class="sect hidden">
@@ -255,6 +274,10 @@ tr.total .basis{color:inherit}
       </table>
     </div>
   </section>
+
+  <footer class="lawnote">
+    세법 기준일 2026년 12월 26일 (2026년 귀속). 소득세법 제47조·제59조·제86조·제129조·제134조, 같은 법 시행령 제20조, 지방세법 제103조의13, 국고금 관리법 제47조, 지방세기본법 제59조의 현행 조문.
+  </footer>
 </div>
 
 <div id="overlay" class="overlay hidden">
@@ -382,16 +405,45 @@ function parseMonth(v, yearVal){
 }
 
 /* ---------- 일용근로 소득세 ---------- */
-// 소득세 = (일당 − 150,000) × 6% × 45% (= 2.7%), 원 미만 버림, 1,000원 미만이면 0 (소액부징수)
-// 지방소득세 = 소득세 × 10%, 원 미만 버림
+// 하루 세액 = (일당 − 150,000) × 6% × 45% (= 2.7%), 원 미만 버림
+// 징수세액은 지급 1회분(소득자별)의 하루 세액을 합산해 정한다.
+//   합계 1,000원 미만이면 0 (소득세법 제86조, 법인46013-343), 10원 미만 버림 (국고금 관리법 제47조)
+//   지방소득세 = 소득세 × 10%, 10원 미만 버림 (지방세기본법 제59조)
 const DAILY_DEDUCTION = 150000;
-function dailyTax(wage){
+const cut10 = n => Math.floor(n/10)*10;
+function dayTax(wage){
   const base = Math.max(0, Math.floor(wage) - DAILY_DEDUCTION);
-  let income = Math.floor(base * 27 / 1000);   // 6% × 45% = 2.7% (정수 연산으로 부동소수 오차 방지)
-  if (income < 1000) income = 0;
-  const local = Math.floor(income / 10);
-  return {income, local};
+  return Math.floor(base * 27 / 1000);   // 정수 연산으로 부동소수 오차 방지
 }
+function payTax(wages){
+  const sum = wages.reduce((s,w)=>s+dayTax(w), 0);
+  const income = sum < 1000 ? 0 : cut10(sum);
+  return {income, local: cut10(Math.floor(income/10))};
+}
+
+/* ---------- 판정 조건 (소득세법 시행령 제20조 제1항) ---------- */
+const JOBS = {
+  general:      {label:'일반(3개월)', months:3,
+    text:'<strong>3개월 이상</strong>',
+    hint:'기간은 양 끝일을 포함해 역(曆)월로 셉니다. (예: 1/10 ~ 4/9 = 3개월 → 상용 검토, 4월부터 일반급여)'},
+  construction: {label:'건설공사(1년)', months:12,
+    text:'<strong>1년 이상</strong>',
+    hint:'작업 지휘·감독, 현장의 기술·사무·타자·취사·경비, 건설기계 운전·정비 업무로 계속 고용된 사람은 기간과 상관없이 일용직이 아니므로 따로 확인하세요.'},
+  cargo:        {label:'하역작업', months:null,
+    hint:'작업 지휘·감독, 주된 기계의 운전·정비 업무로 계속 고용된 사람은 지급 방식과 상관없이 일용직이 아니므로 따로 확인하세요.'},
+};
+const PAYS = {month:'한 달분을 모아서 지급', day:'일한 날마다 지급'};
+const opt = () => ({job:document.getElementById('optJob').value, pay:document.getElementById('optPay').value});
+function renderRule(){
+  const o = opt(), J = JOBS[o.job], warn = '<span class="tag warn">일용직 아님(상용 검토)</span>';
+  document.getElementById('ruleText').innerHTML = J.months
+    ? `사람별로 <strong>기준일</strong>(고객개요의 입사일, 없으면 첫 근무일)부터 <strong>마지막 근무일</strong>까지의 기간이 ${J.text}이면 ${warn}, 미만이면 <strong>일용직</strong>. 상용 검토 대상은 그 기간이 되는 날이 속하는 달부터 일반급여로 보고, 그 전 달까지는 일용직으로 계산합니다.`
+    : (o.pay==='day' ? '하역작업은 일한 날마다 받으면 기간과 상관없이 <strong>일용직</strong>으로 봅니다.'
+                     : `하역작업은 일한 날 받지 않고 정기적으로 받으면 기간과 상관없이 ${warn}으로 봅니다.`);
+  document.getElementById('ruleHint').textContent = J.hint;
+}
+const ymOf = n => { const a = ymd(n); return a[0]*100+a[1]; };
+const ymText = k => `${Math.floor(k/100)}년 ${k%100}월`;
 function parseMoney(v){
   if (typeof v === 'number') return isFinite(v) ? v : null;
   const s = String(v??'').replace(/[,\s원₩]/g,'');
@@ -687,7 +739,9 @@ const SKIP_NAMES = new Set(['합계','소계','총계','계','합 계','총 계'
 const idKeyOf = v => { const d = String(v??'').replace(/\D/g,''); return d.length>=7 ? d.slice(0,7) : d; };
 
 let RESULT = [], DAY_ROWS = [], MONTH_ROWS = [];
-function runCompute(){
+function runCompute(keepView){
+  const O = opt(), J = JOBS[O.job];
+  const PAYROWS = [];   // 지급 1회분별 징수세액 {ym, income, local}
   const D = S.cfg.daily, C = S.cfg.cust;
   const dRows = S.sheets[D.sheet].rows;
   const notes = [];
@@ -759,49 +813,68 @@ function runCompute(){
     else if (hire!=null && hire > p.first) note.push('입사일 이전 근무 기록 있음');
     if (p.monthly) note.push('근무월 단위 자료 — 해당 월 1일~말일로 추정');
     const sp = start <= p.last ? span(start, p.last) : {months:0, days:0, total:0};
-    const commercial = sp.months >= 3;
-    // 일용직이면 근무일마다 소득세 계산
-    let wageSum=null, taxSum=null, localSum=null, taxDays=0;
-    if (!commercial && D.wage>=0 && p.wageByDay.size){
-      wageSum=0; taxSum=0; localSum=0;
-      for (const w of p.wageByDay.values()){
-        const t = dailyTax(w);
-        wageSum += w; taxSum += t.income; localSum += t.local; if (t.income>0) taxDays++;
-      }
-      if (p.wageMissing) note.push(`일당을 읽을 수 없는 ${p.wageMissing}개 행은 세액 계산에서 제외`);
+    // convYm: 이 달부터 일반급여로 봄 (null이면 전 기간 일용직)
+    let convYm = null;
+    if (J.months){ if (sp.months >= J.months) convYm = ymOf(addMonths(start, J.months) - 1); }
+    else if (O.pay==='month') convYm = ymOf(Math.min(start, p.first));
+    const commercial = convYm != null;
+    const isDaily = day => !commercial || ymOf(day) < convYm;
+    // 일용직으로 보는 근무일만 소득세 계산: 지급 1회분(그날 또는 그달)으로 묶어 합산
+    let wageSum=null, taxSum=null, localSum=null, taxDays=0, dailyDays=0;
+    const groups = new Map();
+    for (const [day,w] of p.wageByDay){
+      if (!isDaily(day)) continue;
+      const g = O.pay==='month' ? ymOf(day) : day;
+      if (!groups.has(g)) groups.set(g, {ym:ymOf(day), wages:[]});
+      groups.get(g).wages.push(w); dailyDays++;
     }
-    if (!commercial && D.wage>=0 && p.monthly) note.push('근무월 단위 자료라 일별 소득세는 계산하지 않음');
-    // 근무일별 행 (판정과 무관하게 모든 근무일; 세액은 일용직만)
+    if (groups.size){
+      wageSum=0; taxSum=0; localSum=0;
+      for (const g of groups.values()){
+        const t = payTax(g.wages);
+        PAYROWS.push({ym:g.ym, income:t.income, local:t.local});
+        wageSum += g.wages.reduce((s,w)=>s+w,0); taxSum += t.income; localSum += t.local;
+        if (t.income>0) taxDays += g.wages.filter(w=>dayTax(w)>0).length;
+      }
+    }
+    if (D.wage>=0 && p.wageMissing && !p.monthly) note.push(`일당을 읽을 수 없는 ${p.wageMissing}개 행은 세액 계산에서 제외`);
+    if (D.wage>=0 && p.monthly) note.push('근무월 단위 자료라 일별 소득세는 계산하지 않음');
+    // 근무일별 행 (판정과 무관하게 모든 근무일; 세액은 일용직으로 보는 날만)
     for (const day of [...p.dates].sort((a,b)=>a-b)){
-      const w = p.wageByDay.has(day) ? p.wageByDay.get(day) : null;
-      const t = (!commercial && w!=null) ? dailyTax(w) : null;
-      DAYROWS.push({name:p.name, id:p.id, day, commercial,
-        verdict: commercial ? '일용직 아님(상용 검토)' : '일용직',
-        wage:w, income: t ? t.income : null, local: t ? t.local : null});
+      const w = p.wageByDay.has(day) ? p.wageByDay.get(day) : null, daily = isDaily(day);
+      let income=null, local=null;
+      if (daily && w!=null){
+        if (O.pay==='day'){ const t = payTax([w]); income=t.income; local=t.local; } else income = dayTax(w);
+      }
+      DAYROWS.push({name:p.name, id:p.id, day, commercial, daily,
+        verdict: !commercial ? '일용직' : (daily ? '일용직(전환 전)' : '일반급여'),
+        wage:w, income, local});
     }
     RESULT.push({
       name:p.name, id:p.id, hire, basis, start, first:p.first, last:p.last,
       workDays: p.dates.size, workMonths: p.months.size, rows:p.rows,
       months:sp.months, days:sp.days, total:sp.total,
-      verdict: commercial ? '일용직 아님(상용 검토)' : '일용직', commercial,
-      wageSum, taxSum, localSum, taxDays,
+      verdict: commercial ? '일용직 아님(상용 검토)' : '일용직', commercial, convYm,
+      wageSum, taxSum, localSum, taxDays, dailyDays,
       note:note.join(' / ')
     });
   }
   DAY_ROWS = DAYROWS.sort((a,b)=> a.day-b.day || a.name.localeCompare(b.name,'ko'));
-  // 월별 합계 (원천4 집계용) — 일용직 판정 인원의 근무일만, 근무일이 속한 달 기준
+  // 월별 합계 (원천4 집계용) — 일용직으로 보는 근무일만, 근무일이 속한 달 기준. 일반급여로 보는 근무일은 따로 센다.
   const mm = new Map();
   for (const d of DAY_ROWS){
-    if (d.commercial) continue;
-    const [y,m] = ymd(d.day), k = y*100+m;
-    if (!mm.has(k)) mm.set(k, {ym:k, persons:new Set(), days:0, wage:0, income:0, local:0, noWage:0});
-    const o = mm.get(k);
-    o.persons.add(d.name+'|'+idKeyOf(d.id)); o.days++;
-    if (d.wage!=null){ o.wage+=d.wage; o.income+=d.income; o.local+=d.local; } else o.noWage++;
+    const k = ymOf(d.day);
+    if (!mm.has(k)) mm.set(k, {ym:k, persons:new Set(), days:0, wage:0, income:0, local:0, noWage:0, conv:new Set(), convWage:0});
+    const o = mm.get(k), who = d.name+'|'+idKeyOf(d.id);
+    if (!d.daily){ o.conv.add(who); o.convWage += d.wage||0; continue; }
+    o.persons.add(who); o.days++;
+    if (d.wage!=null) o.wage+=d.wage; else o.noWage++;
   }
+  for (const t of PAYROWS){ const o = mm.get(t.ym); o.income+=t.income; o.local+=t.local; }
   MONTH_ROWS = [...mm.values()].sort((a,b)=>a.ym-b.ym).map(o=>({
-    ym:o.ym, label:`${Math.floor(o.ym/100)}년 ${o.ym%100}월`, persons:o.persons.size, days:o.days,
-    wage:o.wage, income:o.income, local:o.local, noWage:o.noWage}));
+    ym:o.ym, label:ymText(o.ym), persons:o.persons.size, days:o.days,
+    wage:o.wage, income:o.income, local:o.local, noWage:o.noWage, conv:o.conv.size, convWage:o.convWage}));
+  if (RESULT.some(r=>r.commercial)) notes.push('상용 검토 대상은 전환되는 달부터 간이세액표로 원천징수하고, 연말정산에는 그해 1월 1일부터의 급여를 모두 넣어야 합니다.');
   if (D.wage<0) notes.push('일당 열이 지정되지 않아 소득세를 계산하지 않았습니다. "시트·열 다시 선택"에서 일당 열을 지정해 주세요.');
   if (wageBad) notes.push(`일당 값을 숫자로 읽을 수 없는 ${wageBad}개 행은 소득세 계산에서 제외했습니다.`);
 
@@ -813,7 +886,7 @@ function runCompute(){
   $('notes').innerHTML = notes.map(esc).join('<br>');
 
   $('fileName').textContent = S.fileName;
-  $('srcInfo').textContent = `근무자료: ${D.sheet} · 입사일: ${C.sheet || '사용 안 함'}`;
+  $('srcInfo').textContent = `근무자료: ${D.sheet} · 입사일: ${C.sheet || '사용 안 함'} · 기준: ${J.label} · ${PAYS[O.pay]}`;
   $('nTotal').textContent = RESULT.length;
   $('nWarn').textContent = RESULT.filter(r=>r.commercial).length;
   $('nOk').textContent = RESULT.filter(r=>!r.commercial).length;
@@ -823,7 +896,7 @@ function runCompute(){
     ? `${won(taxed.reduce((s,r)=>s+r.taxSum,0))} / ${won(taxed.reduce((s,r)=>s+r.localSum,0))}`
     : '-';
   $('result').classList.remove('hidden');
-  view = 'person'; sortKey = 'default'; sortDir = 1;
+  if (!keepView){ view = 'person'; sortKey = 'default'; sortDir = 1; }
   renderTable();
 }
 
@@ -842,7 +915,7 @@ const VIEWS = {
     rows: () => RESULT,
     defaultSort: (a,b)=> (b.commercial-a.commercial) || (b.total-a.total) || a.name.localeCompare(b.name,'ko'),
     cols: [
-      {k:'verdict', t:'판정', h:verdictTag},
+      {k:'verdict', t:'판정', h:r=>verdictTag(r)+(r.commercial?`<div class="basis">${Math.floor(r.convYm/100)}-${String(r.convYm%100).padStart(2,'0')}부터</div>`:'')},
       {k:'name', t:'성명', h:r=>esc(r.name)},
       {k:'id', t:'주민번호/사번', h:r=>esc(maskId(r.id))},
       {k:'start', t:'기준일', h:r=>`${fmt(r.start)}<div class="basis">${r.basis}</div>`},
@@ -850,7 +923,7 @@ const VIEWS = {
       {k:'last', t:'마지막 근무일', h:r=>fmt(r.last)},
       {k:'total', t:'기간', num:true, h:r=>`${r.months}개월 ${r.days}일<div class="basis">${r.total}일</div>`},
       {k:'workDays', t:'근무일수', num:true, h:r=> r.workDays ? r.workDays+'일' : (r.workMonths ? r.workMonths+'개월분' : '')},
-      {k:'wageSum', t:'일당 합계', num:true, h:r=> r.wageSum!=null ? won(r.wageSum) : dash},
+      {k:'wageSum', t:'일당 합계', num:true, h:r=> r.wageSum!=null ? won(r.wageSum)+(r.commercial?`<div class="basis">전환 전 ${r.dailyDays}일</div>`:'') : dash},
       {k:'taxSum', t:'소득세', num:true, h:r=> r.taxSum!=null ? won(r.taxSum)+`<div class="basis">과세 ${r.taxDays}일</div>` : `<span class="basis">${r.commercial?'일용 아님':'-'}</span>`},
       {k:'localSum', t:'지방소득세', num:true, h:r=> r.localSum!=null ? won(r.localSum) : dash},
       {k:'note', t:'비고', cls:'note', h:r=>esc(r.note)},
@@ -858,7 +931,7 @@ const VIEWS = {
   },
   month: {
     title: '월별 합계', empty: '일용직으로 판정된 근무 자료가 없습니다.', filters: false,
-    caption: '원천징수이행상황신고서 일용근로(A03) 집계용 — 일용직으로 판정된 인원의 근무일만, 근무일이 속한 달 기준으로 합산합니다. 상용 검토 대상은 제외됩니다.',
+    caption: '원천징수이행상황신고서 일용근로(A03) 집계용 — 일용직으로 보는 근무일만, 근무일이 속한 달 기준으로 합산합니다. 상용 검토 대상은 전환 전 달까지만 넣고, 전환된 달부터는 오른쪽 일반급여 칸에 따로 보여줍니다.',
     rows: () => MONTH_ROWS,
     defaultSort: (a,b)=> a.ym-b.ym,
     cols: [
@@ -868,30 +941,34 @@ const VIEWS = {
       {k:'wage', t:'총지급액', num:true, h:r=>won(r.wage)},
       {k:'income', t:'소득세', num:true, h:r=>won(r.income)},
       {k:'local', t:'지방소득세', num:true, h:r=>won(r.local)},
+      {k:'conv', t:'일반급여 인원', num:true, h:r=> r.conv ? r.conv+'명' : dash},
+      {k:'convWage', t:'일반급여 지급액', num:true, h:r=> r.conv ? won(r.convWage) : dash},
       {k:'noWage', t:'비고', cls:'note', h:r=> r.noWage ? `일당 없는 근무일 ${r.noWage}일은 금액에서 제외` : ''},
     ],
     total: list => {
-      const persons = new Set();
-      for (const d of DAY_ROWS) if (!d.commercial) persons.add(d.name+'|'+idKeyOf(d.id));
-      const s = k => list.reduce((a,r)=>a+r[k],0);
-      return ['합계', `${persons.size}명<div class="basis">실인원</div>`, s('days')+'일', won(s('wage')), won(s('income')), won(s('local')), ''];
+      const s = k => list.reduce((a,r)=>a+r[k],0), conv = headCount(false);
+      return ['합계', `${headCount(true)}명<div class="basis">실인원</div>`, s('days')+'일', won(s('wage')), won(s('income')), won(s('local')),
+        conv ? `${conv}명<div class="basis">실인원</div>` : '-', conv ? won(s('convWage')) : '-', ''];
     },
   },
   day: {
     title: '근무일별 표', empty: '표시할 근무일이 없습니다.', filters: true,
+    get caption(){ return opt().pay==='month' ? '소득세는 합산 전 하루 세액입니다. 실제 징수세액은 한 달분을 합산해 정하므로 사람별 판정표와 월별 합계를 보세요.' : ''; },
     rows: () => DAY_ROWS,
     defaultSort: (a,b)=> a.day-b.day || a.name.localeCompare(b.name,'ko'),
     cols: [
       {k:'day', t:'근무일', h:r=>fmt(r.day)},
       {k:'name', t:'성명', h:r=>esc(r.name)},
       {k:'id', t:'주민번호/사번', h:r=>esc(maskId(r.id))},
-      {k:'verdict', t:'판정', h:verdictTag},
+      {k:'verdict', t:'판정', h:r=>`<span class="${r.daily?'tag':'tag warn'}">${r.verdict}</span>`},
       {k:'wage', t:'일당', num:true, h:r=> r.wage!=null ? won(r.wage) : dash},
-      {k:'income', t:'소득세', num:true, h:r=> r.income!=null ? won(r.income) : `<span class="basis">${r.commercial?'일용 아님':'-'}</span>`},
+      {k:'income', t:'소득세', num:true, h:r=> r.income!=null ? won(r.income) : `<span class="basis">${r.daily?'-':'일용 아님'}</span>`},
       {k:'local', t:'지방소득세', num:true, h:r=> r.local!=null ? won(r.local) : dash},
     ],
   },
 };
+// 실인원: 일용직으로 본 날이 있는 사람 / 일반급여로 본 날이 있는 사람
+const headCount = daily => new Set(DAY_ROWS.filter(d=>d.daily===daily).map(d=>d.name+'|'+idKeyOf(d.id))).size;
 let view = 'person', sortKey = 'default', sortDir = 1;
 
 function renderTable(){
@@ -925,10 +1002,14 @@ $('thead').addEventListener('click', e=>{
 document.querySelectorAll('.tabs button').forEach(b=>b.addEventListener('click', ()=>{
   view = b.dataset.view; sortKey='default'; sortDir=1; renderTable();
 }));
+['optJob','optPay'].forEach(id=>$(id).addEventListener('change', ()=>{
+  renderRule(); if (S && !$('result').classList.contains('hidden')) runCompute(true);
+}));
+renderRule();
 $('q').addEventListener('input', renderTable);
 $('onlyWarn').addEventListener('change', renderTable);
 
-/* ---------- 엑셀 내려받기 (시트 3개) ---------- */
+/* ---------- 엑셀 내려받기 (시트 4개) ---------- */
 $('btnExport').addEventListener('click', ()=>{
   if (!RESULT.length){ alert('내려받을 결과가 없습니다.'); return; }
   const wb = XLSX.utils.book_new();
@@ -938,25 +1019,27 @@ $('btnExport').addEventListener('click', ()=>{
     XLSX.utils.book_append_sheet(wb, ws, name);
   };
   add(RESULT.slice().sort(VIEWS.person.defaultSort).map(r=>({
-    '판정': r.verdict, '성명': r.name, '주민번호/사번': maskId(r.id),
+    '판정': r.verdict, '일반급여 전환월': r.convYm ? ymText(r.convYm) : '', '성명': r.name, '주민번호/사번': maskId(r.id),
     '기준일': fmt(r.start), '기준일 근거': r.basis, '입사일': fmt(r.hire),
     '첫 근무일': fmt(r.first), '마지막 근무일': fmt(r.last),
     '기간(개월)': r.months, '기간(잔여일)': r.days, '기간(총일수)': r.total,
-    '근무일수': r.workDays || '', '일당 합계': r.wageSum ?? '', '소득세': r.taxSum ?? '', '지방소득세': r.localSum ?? '',
+    '근무일수': r.workDays || '', '일당 합계(일용분)': r.wageSum ?? '', '소득세': r.taxSum ?? '', '지방소득세': r.localSum ?? '',
     '비고': r.note
-  })), '사람별판정', [20,10,16,12,10,12,12,13,9,10,11,9,12,10,10,40]);
+  })), '사람별판정', [20,14,10,16,12,10,12,12,13,9,10,11,9,12,10,10,40]);
 
   const months = MONTH_ROWS.map(r=>({'귀속월(근무월)': r.label, '인원': r.persons, '근무일수': r.days,
-    '총지급액': r.wage, '소득세': r.income, '지방소득세': r.local, '비고': r.noWage ? `일당 없는 근무일 ${r.noWage}일 금액 제외` : ''}));
+    '총지급액': r.wage, '소득세': r.income, '지방소득세': r.local, '일반급여 인원': r.conv, '일반급여 지급액': r.convWage, '비고': r.noWage ? `일당 없는 근무일 ${r.noWage}일 금액 제외` : ''}));
   if (months.length){
-    const persons = new Set(); for (const d of DAY_ROWS) if (!d.commercial) persons.add(d.name+'|'+idKeyOf(d.id));
     const s = k => MONTH_ROWS.reduce((a,r)=>a+r[k],0);
-    months.push({'귀속월(근무월)':'합계', '인원': persons.size, '근무일수': s('days'), '총지급액': s('wage'), '소득세': s('income'), '지방소득세': s('local'), '비고':'인원은 실인원'});
+    months.push({'귀속월(근무월)':'합계', '인원': headCount(true), '근무일수': s('days'), '총지급액': s('wage'), '소득세': s('income'), '지방소득세': s('local'), '일반급여 인원': headCount(false), '일반급여 지급액': s('convWage'), '비고':'인원은 실인원'});
   }
-  add(months, '월별합계', [16,8,10,14,12,12,30]);
+  add(months, '월별합계', [16,8,10,14,12,12,14,16,30]);
 
+  const O = opt(), taxCol = O.pay==='month' ? '하루 세액(합산 전)' : '소득세';
   add(DAY_ROWS.map(d=>({'근무일': fmt(d.day), '성명': d.name, '주민번호/사번': maskId(d.id), '판정': d.verdict,
-    '일당': d.wage ?? '', '소득세': d.income ?? '', '지방소득세': d.local ?? ''})), '근무일별', [12,10,16,20,12,10,10]);
+    '일당': d.wage ?? '', [taxCol]: d.income ?? '', ...(O.pay==='day' ? {'지방소득세': d.local ?? ''} : {})})), '근무일별', [12,10,16,20,12,18,10]);
+  add([{'항목':'하는 일','내용':JOBS[O.job].label}, {'항목':'일당 지급 방식','내용':PAYS[O.pay]},
+       {'항목':'세법 기준일','내용':'2026년 12월 26일'}], '계산조건', [16,30]);
 
   const base = S.fileName.replace(/\.[^.]+$/,'');
   XLSX.writeFile(wb, `${base}_일용직판정.xlsx`);
@@ -964,13 +1047,19 @@ $('btnExport').addEventListener('click', ()=>{
 
 /* ---------- 계산식 자동 확인 (페이지 열 때 실행) ---------- */
 (function selfTest(){
-  const CASES = [[130000, 0], [165000, 0], [200000, 1350]];
+  // [조건, 지급 1회분의 일당 목록, 기대 소득세, 기대 지방소득세]
+  const CASES = [
+    ['일당 130,000원, 1일', [130000], 0, 0],
+    ['일당 180,000원, 1일', [180000], 0, 0],
+    ['일당 200,000원, 1일', [200000], 1350, 130],
+    ['일당 180,000원, 7일 모아서 지급', Array(7).fill(180000), 5670, 560],
+  ];
   let allOk = true;
-  $('stBody').innerHTML = CASES.map(([w, exp])=>{
-    const t = dailyTax(w), ok = t.income === exp;
+  $('stBody').innerHTML = CASES.map(([label, wages, exp, expLocal])=>{
+    const t = payTax(wages), ok = t.income === exp && t.local === expLocal;
     if (!ok) allOk = false;
-    return `<tr><td class="num">${won(w)}</td><td class="num">${won(exp)}</td><td class="num">${won(t.income)}</td>
-      <td class="num">${won(t.local)}</td><td><span class="tag ${ok?'ok':'warn'}">${ok?'✓ 일치':'✗ 불일치'}</span></td></tr>`;
+    return `<tr><td>${label}</td><td class="num">${won(exp)}</td><td class="num">${won(t.income)}</td>
+      <td class="num">${won(expLocal)}</td><td class="num">${won(t.local)}</td><td><span class="tag ${ok?'ok':'warn'}">${ok?'✓ 일치':'✗ 불일치'}</span></td></tr>`;
   }).join('');
   const b = $('stBadge');
   b.className = 'tag ' + (allOk ? 'ok' : 'warn');
