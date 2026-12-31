@@ -34,7 +34,7 @@
 - USB(exFAT)라 다른 PC나 다른 드라이브 문자에서 git이 "dubious ownership" 오류를 내면:
   `git config --global --add safe.directory '<드라이브>:/주말수업/일용직'`
 - 엑셀 읽기 라이브러리(SheetJS 0.18.5)를 cdnjs에서 불러오므로 인터넷 연결이 필요하다.
-  글꼴(Pretendard)도 jsdelivr에서 불러오며, 안 되면 맑은 고딕으로 보인다.
+  글꼴(Noto Sans KR)도 인터넷에서 불러오며, 안 되면 맑은 고딕으로 보인다.
 
 ## 실행 방법
 - 설치할 것 없음. index.html을 브라우저로 열거나 배포 주소에 접속한다.
