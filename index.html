@@ -1,233 +1,156 @@
-<!doctype html>
-<html lang="ko">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<!DOCTYPE html>
+<html lang="ko"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
 <title>일용직 판정 도구</title>
+<meta name="description" content="엑셀 근무 자료로 사람별 근무기간을 계산해 일용직 여부와 일용근로 소득세를 확인합니다.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700&family=Space+Grotesk:wght@500;700&display=swap">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
-<link href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css" rel="stylesheet">
-<style>
-/* 모노톤 디자인 (홈페이지 폴더의 모노톤.md 기준, 10-1 가시성 보완 적용) */
-:root{
-  color-scheme:light dark;
-  --bg:   light-dark(#ffffff,#0b0b0b);
-  --ink:  light-dark(#000000,#f2f2f2);
-  --mute: light-dark(#555555,#ababab);
-  --line: light-dark(#e3e3e3,#262626);
-  --soft: light-dark(#f5f5f5,#151515);
-  --acc:  light-dark(#a4161a,#e0565a);
-  --sky:  light-dark(#1f8fd8,#5ec0f5);
-  --gap:clamp(32px,5vw,72px);
-  --font:"Pretendard","Helvetica Neue",Helvetica,Arial,"Apple SD Gothic Neo","Noto Sans KR","Malgun Gothic",sans-serif;
-}
-:root[data-theme="light"]{color-scheme:light}
-:root[data-theme="dark"]{color-scheme:dark}
+<!-- 디자인과 틀은 중소기업·세액공제 판단기와 같음. 원본은 홈페이지/판단기틀, 고친 뒤 적용.py 실행 -->
+<style id="sh-css">
+/* 판단기 틀 — 중소기업·세액공제 판단기의 디자인. 원본: 홈페이지/판단기틀/판단기틀.css (고치면 적용.py로 각 도구에 다시 넣는다) */
+:root{color-scheme:light dark;--bg:light-dark(#fff,#0f1626);--ink:light-dark(#252b38,#dde2ec);--sub:light-dark(#4a5268,#a9b2cc);--zone:light-dark(#eff5ff,#182338);--line:light-dark(#c6d7f3,#334666);--co:#3a73d9;--lk:light-dark(#2a60c4,#9dc0ff);--ok:light-dark(#0b6b3a,#6fdca0);--no:light-dark(#b8150f,#ff9a92);--wait:light-dark(#8a5200,#ffc56b);--field:light-dark(#fff,#0f1626);--trk:light-dark(#d3e3fd,#294063);--thead:light-dark(#1d3b78,#22447f)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
-body{margin:0;background:var(--bg);color:var(--ink);
-  font:400 16px/1.7 var(--font);letter-spacing:.01em;word-break:keep-all;-webkit-font-smoothing:antialiased}
-.strip{background:#000;color:#fff;text-align:center;font-size:13px;font-weight:600;letter-spacing:.24em;padding:8px 16px}
-.wrap{max-width:1240px;margin:0 auto;padding:var(--gap) max(5vw,16px)}
-h1{font-size:clamp(32px,4.4vw,46px);font-weight:300;letter-spacing:.04em;line-height:1.3;margin:0 0 6px}
-.sub{color:var(--mute);font-size:14px;line-height:1.6;letter-spacing:.04em;margin:0 0 clamp(24px,4vw,40px)}
-h2{font-size:clamp(24px,2.6vw,30px);font-weight:400;letter-spacing:.16em;line-height:1.3;margin:0;
-  border-left:4px solid var(--sky);padding-left:14px}
-strong{font-weight:600}
-.spacer{flex:1}
-.hidden{display:none!important}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 "Noto Sans KR",system-ui,sans-serif;overflow-x:clip;word-break:keep-all;overflow-wrap:anywhere}
+h1,h2,h3,p{margin:0}h2{font-size:22px;line-height:1.3}h3{font-size:17px}
+.w{max-width:1240px;margin:auto;padding-inline:max(16px,3vw)}
+.num{font-family:"Space Grotesk","Noto Sans KR",sans-serif;font-variant-numeric:tabular-nums}
+button,input,select,textarea{font:inherit;color:inherit}
+button,a.btn{min-height:44px;padding:0 16px;border:1px solid var(--line);background:var(--field);border-radius:4px;cursor:pointer}
+a.btn{display:inline-flex;align-items:center;color:inherit;text-decoration:none}
+button.p,a.btn.p{background:var(--co);border-color:var(--co);color:#fff}
+button:disabled{opacity:.55;cursor:default}
+:focus-visible{outline:3px solid light-dark(#0b0f1c,#fff);outline-offset:2px}
+input,select,textarea{width:100%;min-height:44px;padding:6px 10px;border:1px solid var(--line);border-radius:4px;background:var(--field)}
+select option{background:light-dark(#fff,#0f1626);color:light-dark(#252b38,#dde2ec)}
+input:disabled,select:disabled{color:var(--sub);background:var(--zone)}
+input[type=checkbox],input[type=radio]{width:22px;min-height:22px;height:22px;flex:none;margin:2px 0 0;accent-color:var(--co)}
+a{color:var(--lk)}small,.s{font-size:14px;color:var(--sub)}
+.scroll{overflow-x:auto}table{border-collapse:collapse;width:100%;font-size:15px}td,th{padding:9px 10px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}th{font-weight:500;color:var(--sub);font-size:14px}
+td.num,th.num{text-align:right}
+.Y{color:var(--ok)}.N{color:var(--no)}.W{color:var(--wait)}
 
-/* 구획: 밝은 회색 바탕 + 위 검은 선 */
-.sect{background:var(--soft);border-top:1px solid var(--ink);padding:28px clamp(20px,3vw,36px) 32px;margin-top:var(--gap)}
-.sect.first{margin-top:0}
-#result{padding-inline:clamp(20px,2vw,24px)}
-.rule p{margin:20px 0 0;font-size:16px}
-.rule p.hint{margin-top:8px;font-size:14px;line-height:1.6;color:var(--mute)}
-.st-head{display:flex;align-items:baseline;gap:8px 20px;flex-wrap:wrap}
-.st-formula{color:var(--mute);font-size:14px;line-height:1.6;margin:16px 0 18px}
-.st-table th{cursor:default}
-.opts{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:16px 24px;margin-top:20px}
-.opts label{display:flex;flex-direction:column;gap:6px;font-size:14px;font-weight:500;letter-spacing:.04em}
-.opts select{width:100%}
+/* 상단 파란 띠: 제목, 예시·저장·새로 작성·파일 열기, 큰 결과, 설명 */
+#sh-head{background:var(--co);color:#fff}
+#sh-head .w{padding-block:22px 26px}
+.sh-top{display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center;justify-content:space-between}
+.sh-top h1{font-size:19px;font-weight:700;line-height:1.6;letter-spacing:0}.sh-top div{display:flex;flex-wrap:wrap;gap:8px}
+#sh-head button,#sh-head select{background:transparent;border-color:#ffffff80;color:#fff;font-size:15px;width:auto}#sh-head option{color:#000;background:#fff}
+#sh-head :focus-visible{outline-color:#fff}
+#sh-vd{font-size:clamp(32px,6vw,52px);line-height:1.1;font-weight:700;margin-top:22px}
+#sh-hm{margin-top:10px}#sh-hm:empty{display:none}#sh-hm button{margin-left:8px}
+#sh-head #sh-keep{background:#fff;color:#2557b3;border-color:#fff;font-weight:700}
+#sh-vs{max-width:68ch;margin-top:10px;min-height:3.2em}
+/* 요건별 판정 띠 */
+#sh-gates{position:sticky;top:0;z-index:5;background:var(--co);color:#fff;border-top:1px solid #ffffff40}
+#sh-gates ol{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;margin:0;padding:0;list-style:none}
+#sh-gates .w{padding-inline:0}
+#sh-gates li{padding:10px max(8px,1.4vw);border-right:1px solid #ffffff40;font-size:14px}#sh-gates li:last-child{border:0}
+#sh-gates li.good,#sh-gates li.bad{border-right-color:#c3cce6;border-bottom:2px solid #3a73d9}
+#sh-gates b{display:block;font-size:17px;line-height:1.3}
+#sh-gates li.bad{background:#fff;color:#a8322c}#sh-gates li.good{background:#fff;color:#0b6b3a}#sh-gates li.warn{background:#fff;color:#8a5200;border-right-color:#c3cce6;border-bottom:2px solid #3a73d9}
 
-/* 파일 올리는 칸 */
-.drop{border:1px dashed var(--ink);background:var(--bg);padding:48px 16px;margin-top:24px;
-  text-align:center;cursor:pointer;transition:border-color .2s,background .2s}
-.drop:hover{background:var(--soft)}
-.drop.over{border:1px solid var(--sky);outline:1px solid var(--sky)}
-.drop b{font-size:20px;font-weight:500;letter-spacing:.02em;line-height:1.4}
-.drop small{display:block;color:var(--mute);font-size:14px;margin-top:6px}
+/* 왼쪽 메뉴 */
+.shell{display:grid;grid-template-columns:216px minmax(0,1fr);min-height:calc(100vh - 232px)}
+.side{background:var(--zone);border-right:1px solid var(--line)}
+.side table{font-size:15px}.side td,.side th{padding:0;border-bottom:1px solid var(--line)}.side th{padding:12px 16px}
+.side a{display:block;padding:12px 16px;color:var(--ink);text-decoration:none;font-weight:700;line-height:1.4}
+.side a span{display:block;margin-top:2px;font-size:14px;font-weight:400;color:var(--sub)}.side a span:empty{display:none}
+.side a[aria-current]{background:var(--co);color:#fff}.side a[aria-current] span{color:#fff}
+.side .grp th{padding:16px 16px 6px;font-weight:700}
+.lawd{padding:16px;font-size:14px;line-height:1.5;color:var(--sub)}.lawd>*{display:block}.lawd b{color:var(--ink)}
 
-/* 버튼 */
-button{font:inherit;font-size:14px;letter-spacing:.06em;padding:8px 14px;min-height:40px;border:1px solid var(--line);
-  border-radius:0;background:var(--bg);color:var(--ink);cursor:pointer;transition:border-color .2s,background .2s}
-button:hover{border-color:var(--ink)}
-button.primary{background:var(--ink);border-color:var(--ink);color:var(--bg);font-weight:500}
-button.primary:hover{background:var(--mute);border-color:var(--mute)}
-:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
+/* 본문: 왼쪽 입력, 오른쪽 근거 */
+.vw{padding-block:26px 40px}.vw>h2,.vw section>h2{margin-bottom:6px}.vw>section+section,.vw>.two+section{margin-top:34px}
+.io{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:clamp(20px,3vw,44px);padding-block:28px}
+section.f{padding-block:0 28px}section.f>h2{margin-bottom:4px}
+.g{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:14px;margin-top:14px}
+label.t{display:grid;gap:4px;font-size:15px;font-weight:500;align-content:start}label.t small{font-weight:400}
+label.c{display:flex;gap:10px;margin-top:12px;font-size:15px;line-height:1.5}
+.row{background:var(--zone);padding:14px;margin-top:12px;border-radius:4px}.row .g{margin-top:0}
+.row .h{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:8px}.row .h button{font-size:14px}
+.add{margin-top:12px}
+.asd{align-self:start}
+.asd>div{background:var(--zone);padding:18px;margin-bottom:14px;border-radius:4px}
+.why{margin:10px 0 0;padding:0;list-style:none}.why li{padding:9px 0;border-top:1px solid var(--line);font-size:15px}.why b{margin-right:6px}
+.bar{margin-top:14px;font-size:14px}.bar p{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.trk{height:26px;background:var(--trk);position:relative;margin-top:4px}.trk i{display:block;height:100%;background:var(--co)}.trk i.o{background:light-dark(#e0645c,#e57a72)}.trk u{position:absolute;top:-4px;bottom:-4px;width:3px;background:var(--ink)}
+.btns{display:flex;flex-wrap:wrap;gap:8px}.sh-msg{min-height:1.6em;margin-top:8px}
+.kv{margin-top:14px}.kv th{width:11em;font-size:15px}.kv td{font-weight:500}.kv .big{font-size:22px;font-weight:700;line-height:1.3}
+.ul{margin:8px 0 0;padding-left:20px;font-size:15px}.ul li{margin-bottom:8px}
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:clamp(20px,3vw,40px);margin-top:34px}
+.det{border-top:1px solid var(--line);padding:12px 0}.det summary{cursor:pointer;font-weight:700;min-height:32px}
+/* 강조: 결과 줄은 연한 파랑 + 굵게, 해당 줄은 파랑 반전, 넓은 표 머리는 남색 */
+tr.on td,tr.on th,tr.total td,tr.total th{background:var(--zone);font-weight:700;color:var(--ink)}tr.sub td,tr.sub th{font-size:14px;color:var(--sub)}tr.me td{background:var(--co);color:#fff}tr.off td{color:var(--sub)}
+.asd tr.on td,.asd tr.on th,.asd tr.total td,.asd tr.total th{background:var(--trk)}
+.dark thead th{background:var(--thead);color:#fff;font-size:15px}
+.band{background:var(--zone);padding-block:32px}.band.b{background:var(--bg)}.band h2{margin-bottom:6px}
+.law{columns:2 340px;gap:40px;padding-left:20px;font-size:15px;margin:14px 0 0}.law li{break-inside:avoid;margin-bottom:10px}
+/* 예전 도구에서 쓰던 이름 */
+:root{--mute:var(--sub);--soft:var(--zone);--acc:var(--no);--sky:var(--co)}
+.hint{font-size:14px;color:var(--sub);margin-top:6px}.warn:empty{display:none}
 
-/* 결과 머리 */
-.bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:20px 0 24px}
-.bar .info{flex:1 1 280px;margin-right:12px}
-.bar .file{display:block;font-size:17px;font-weight:500;line-height:1.4;overflow-wrap:anywhere}
-.bar .src{display:block;color:var(--mute);font-size:14px;line-height:1.6;margin-top:6px}
+/* 저장 목록 */
+.lf{display:grid;grid-template-columns:2fr 1fr;gap:10px;margin:16px 0}
+#sh-lt .btns button{padding:0 12px;font-size:14px}#sh-lt .num{white-space:nowrap}
 
-/* 검은 패널 */
-.board{display:grid;grid-template-columns:1fr 1fr;gap:24px clamp(24px,5vw,72px);align-items:center;
-  background:#000;color:#fff;border-top:4px solid #5ec0f5;padding:28px clamp(20px,3vw,36px)}
-.board .lbl{font-size:14px;letter-spacing:.08em;color:#ccc}
-.board .val{color:#5ec0f5;font-size:clamp(60px,8.5vw,96px);font-weight:300;line-height:1;letter-spacing:-.01em;margin-top:14px}
-.board .val small{font-size:20px;font-weight:400;color:#fff;margin-left:8px;letter-spacing:.04em}
-.board dl{margin:0}
-.board dl div{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:baseline;gap:0 12px;padding:12px 0;border-bottom:1px solid #2a2a2a}
-.board dl div:last-child{border-bottom:0}
-.board dt{font-size:14px;color:#ccc}
-.board dd{margin:0 0 0 auto;font-size:19px;letter-spacing:-.01em;font-variant-numeric:tabular-nums}
-
-/* 경고: 빨강 글자만 */
-.notes{margin-top:18px;color:var(--acc);font-size:14px;line-height:1.6}
-.notes:empty{display:none}
-
-/* 탭: 칸 나눔 + 선택 시 흑백 반전 */
-.tabs{display:grid;grid-template-columns:repeat(3,1fr);border-top:1px solid var(--ink);margin:32px 0 20px}
-.tabs button{font-size:18px;border:0;border-bottom:1px solid var(--line);text-align:left;padding:16px;min-height:72px}
-.tabs button+button{border-left:1px solid var(--line)}
-.tabs button:hover{background:var(--soft)}
-.tabs button.active{background:var(--ink);color:var(--bg);font-weight:500;box-shadow:inset 0 -4px 0 var(--sky)}
-.tabs button:focus-visible{outline-offset:-6px;outline-color:var(--sky)}
-.filters{display:flex;flex-wrap:wrap;gap:12px 24px;align-items:center;margin-bottom:12px}
-.meta{display:flex;gap:24px;align-items:flex-end;justify-content:space-between;margin-bottom:8px}
-.caption{margin:0;color:var(--mute);font-size:14px;line-height:1.6}
-#viewCount{flex:none;margin-left:auto;white-space:nowrap}
-
-/* 입력칸 */
-input[type=search],input[type=number],select{font:inherit;font-size:16px;color:var(--ink);background:var(--bg);
-  border:1px solid var(--line);border-bottom:1px solid var(--ink);border-radius:0;padding:9px 12px;min-height:44px;transition:border-color .2s}
-select option{background:var(--bg);color:var(--ink)}
-input[type=search]:focus,input[type=number]:focus,select:focus{outline:none;border-color:var(--sky);border-bottom:2px solid var(--sky);padding-bottom:8px}
-input:disabled,select:disabled{color:var(--mute);background:var(--soft);border-bottom-color:var(--line)}
-input[type=search]{width:280px;max-width:100%}
-input[type=checkbox]{width:18px;height:18px;margin:0;accent-color:var(--ink)}
-label.chk{display:flex;gap:8px;align-items:center;cursor:pointer;font-size:14px;font-weight:500;letter-spacing:.04em;min-height:40px}
-
-/* 표 */
-.tablebox{background:var(--bg);border:1px solid var(--line);overflow:auto}
-table{border-collapse:collapse;width:100%;font-size:15px;line-height:1.5;letter-spacing:0;font-variant-numeric:tabular-nums}
-th,td{padding:12px 6px;border-bottom:1px solid var(--line);text-align:left;white-space:nowrap;vertical-align:top}
-th:first-child,td:first-child{padding-left:16px}
-th:last-child,td:last-child{padding-right:16px}
-th{background:var(--bg);font-size:14px;font-weight:400;letter-spacing:.04em;color:var(--mute);
-  border-bottom-color:var(--ink);cursor:pointer;user-select:none}
-#thead th:hover{color:var(--ink)}
-th.num,td.num{text-align:right}
-td.num{letter-spacing:-.01em;font-weight:500}
-tr:last-child td{border-bottom:0}
-tbody tr:not(.total):hover td{background:var(--soft)}
-td.empty{text-align:center;color:var(--mute);padding:32px 16px}
-.tag{font-weight:500;white-space:nowrap}
-.tag.warn{color:var(--acc);font-weight:600}
-#stBadge{font-size:14px}
-.basis{font-size:14px;font-weight:400;letter-spacing:.01em;color:var(--mute)}
-td.note{color:var(--acc);font-size:14px;white-space:normal;min-width:108px}
-#tbody .tag.warn{display:inline-block;white-space:normal;width:5.8em}
-tr.total td{background:var(--ink);color:var(--bg);font-weight:600;font-size:17px;padding-block:16px}
-tr.total td.num:nth-child(n+4){color:light-dark(#5ec0f5,#1f8fd8)}
-tr.total .basis{color:inherit}
-
-/* 맨 아래 세법 기준일 */
-.lawnote{margin-top:var(--gap);border-top:1px solid var(--line);padding-top:16px;font-size:13px;line-height:1.6;letter-spacing:.04em;color:var(--mute)}
-
-/* 시트 확인 창 */
-.overlay{position:fixed;inset:0;background:rgba(0,0,0,.6);display:flex;align-items:flex-start;justify-content:center;
-  padding:40px 16px;overflow:auto;z-index:50}
-.modal{background:var(--bg);color:var(--ink);width:100%;max-width:900px;border:1px solid var(--ink)}
-.modal header{padding:28px clamp(16px,3vw,32px) 4px}
-.modal .body{padding:0 clamp(16px,3vw,32px)}
-.modal footer{padding:20px clamp(16px,3vw,32px) 28px;display:flex;flex-wrap:wrap;gap:12px 8px;justify-content:flex-end;align-items:center}
-.modal footer .q{flex:1 1 300px;font-weight:500}
-.role{background:var(--soft);border-top:1px solid var(--ink);padding:20px clamp(16px,2.4vw,24px) 24px;margin-top:24px}
-.role h3{margin:0 0 6px;font-size:17px;font-weight:500;letter-spacing:.02em;line-height:1.4}
-.msg{font-size:14px;line-height:1.6;margin:0 0 18px;color:var(--mute)}
-.msg.warn{color:var(--acc)}
-.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:16px 20px}
-.grid label{display:flex;flex-direction:column;justify-content:flex-end;gap:6px;font-size:14px;font-weight:500;letter-spacing:.04em;line-height:1.5}
-.grid select,.grid input{width:100%}
-.preview{margin-top:20px;max-height:220px;overflow:auto;border:1px solid var(--line);background:var(--bg)}
-.preview:empty{display:none}
-.preview table{font-size:14px}
-.preview th{cursor:default}
-.preview td,.preview th{padding:8px 12px}
-.preview th.hl-name,.preview th.hl-date{color:var(--ink);font-weight:600;box-shadow:inset 0 -3px 0 var(--sky)}
-
-@media (max-width:900px){.board{grid-template-columns:1fr}}
-@media (max-width:600px){
-  .strip{letter-spacing:.14em}
-  h2{letter-spacing:.12em}
-  .tabs{grid-template-columns:1fr}
-  .tabs button{font-size:16px;min-height:60px}
-  .tabs button+button{border-left:0}
-  .bar button{flex:1 1 auto}
-  input[type=search]{width:100%}
-  .drop b{font-size:17px}
-}
-@media (prefers-reduced-motion:reduce){*{transition:none!important}}
-@media print{
-  :root{color-scheme:light}
-  .strip,.drop,.filters,.tabs,.bar button{display:none}
-  .sect{background:#fff}
-  .board{background:#fff;color:#000;border:1px solid #000}
-  .board .val,.board .val small,.board .lbl,.board dt{color:#000}
-  .board dl div{border-color:#e3e3e3}
-  h2{border-left-color:#000}
-  .tablebox{overflow:visible}
-  tr.total td,tr.total td.num:nth-child(n+4){background:#fff;color:#000;border-top:1px solid #000}
-}
+@media(min-width:1131px){.asd{position:sticky;top:76px;max-height:calc(100vh - 92px);overflow-y:auto}}
+@media(max-width:1130px){.io,.two{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:860px){.shell{grid-template-columns:150px minmax(0,1fr)}.side a,.side th,.side .grp th{padding-inline:10px}}
+@media(max-width:600px){.shell{display:block}.side{border:0}.side thead{display:none}.side tbody{display:grid;grid-template-columns:1fr 1fr}.side tr{display:block}.side .grp{grid-column:1/-1}.side .grp th{display:block}.side td{display:block;height:100%}.side a{height:100%}
+.kv th{width:7.5em}.lf{grid-template-columns:1fr}
+.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:left!important}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;color:var(--sub);font-size:14px}}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+@media print{:root{color-scheme:light}.side,.sh-top div,#sh-hm,#sh-gates,[data-keep],.noprint{display:none!important}.shell{display:block}#sh-head{background:#fff;color:#000}#sh-vs{min-height:0}.io{display:block}.asd{max-height:none;position:static}tr{break-inside:avoid}}
 </style>
-</head>
-<body>
-<div class="strip">TAX &amp; ACCOUNTING TOOLKIT · SUNNY</div>
-<div class="wrap">
-  <h1>일용직 판정 도구</h1>
-  <p class="sub">엑셀 파일을 끌어다 놓으면 일용직 근무 자료와 고객개요 시트를 읽어 사람별 근무기간을 계산합니다. 파일은 이 브라우저 안에서만 처리되며 외부로 전송되지 않습니다.</p>
-
-  <div class="sect first selftest">
-    <div class="st-head">
-      <h2>계산식 자동 확인</h2>
-      <span id="stBadge" class="tag"></span>
-    </div>
-    <div class="st-formula">일용근로 소득세 = (일당 − 150,000) × 6% × 45%, 하루씩 계산해 지급 1회분을 합산 · 합계가 1,000원 미만이면 0 · 지방소득세 = 소득세 × 10% · 각각 10원 미만 버림</div>
-    <div class="tablebox st-table">
-      <table>
-        <thead><tr><th>시험 조건</th><th class="num">기대 소득세</th><th class="num">계산 소득세</th><th class="num">기대 지방소득세</th><th class="num">계산 지방소득세</th><th>결과</th></tr></thead>
-        <tbody id="stBody"></tbody>
-      </table>
-    </div>
-  </div>
-
-  <div class="sect">
-    <h2>파일 올리기</h2>
-    <div id="drop" class="drop" tabindex="0">
-      <b>엑셀 파일(.xlsx / .xls)을 여기에 끌어다 놓으세요</b>
-      <small>또는 클릭해서 파일 선택</small>
-      <input id="file" type="file" accept=".xlsx,.xlsm,.xls,.csv" class="hidden">
-    </div>
-  </div>
-
-  <div class="sect rule">
-    <h2>판정 기준</h2>
-    <div class="opts">
-      <label>하는 일
-        <select id="optJob">
+<style>
+.hidden{display:none!important}
+.drop{border:2px dashed var(--line);background:var(--zone);border-radius:4px;padding:36px 16px;margin-top:14px;text-align:center;cursor:pointer}
+.drop:hover,.drop.over{border-color:var(--co)}.drop b{font-size:17px}.drop small{display:block;margin-top:4px}
+.basis{font-size:14px;color:var(--sub);font-weight:400}.tag{font-weight:700}.tag.warn{color:var(--no)}.tag.ok{color:var(--ok)}
+#big th,#big td{white-space:nowrap}#big th{cursor:pointer;user-select:none}#big th:hover{color:var(--ink)}#big td.note{white-space:normal;min-width:12em;font-size:14px;color:var(--wait)}#big td.empty{white-space:normal}
+.overlay{position:fixed;inset:0;background:#0b0f1c99;display:flex;align-items:flex-start;justify-content:center;padding:40px 16px;overflow:auto;z-index:50}
+.modal{background:var(--bg);width:100%;max-width:900px;border-radius:4px;overflow:hidden}.modal .mh{background:var(--co);color:#fff;padding:16px 20px}.modal .body{padding:6px 20px}
+.modal .mf{padding:14px 20px 20px;display:flex;flex-wrap:wrap;gap:8px;align-items:center}.modal .mf .q{flex:1 1 300px;font-weight:700}
+.modal .row .g{margin-top:12px}.modal h3 span{font-weight:400}
+.preview{margin-top:14px;max-height:220px;overflow:auto;background:var(--bg)}.preview:empty{display:none}.preview td,.preview th{white-space:nowrap}
+.preview th.hl-name,.preview th.hl-date{background:var(--co);color:#fff}
+</style></head><body>
+<header id="sh-head"><div class="w">
+<div class="sh-top"><h1>일용직 판정 도구</h1><div>
+<select id="sh-pre" aria-label="예시 불러오기"><option value="">예시 불러오기</option></select>
+<button type="button" id="sh-keep">목록에 저장</button><button type="button" id="sh-new">새로 작성</button><button type="button" id="sh-load">파일 열기</button><input type="file" id="sh-file" accept=".json" hidden></div></div>
+<p id="sh-hm" role="status"></p><p id="sh-vd" aria-live="polite">준비 중</p><p id="sh-vs"></p>
+</div></header>
+<div class="shell"><nav class="side" aria-label="메뉴"><table><thead><tr><th>메뉴</th></tr></thead><tbody>
+<tr><td><a href="#upload">자료와 판정 기준<span id="s-upload"></span></a></td></tr>
+<tr class="grp"><th scope="colgroup">판정 결과</th></tr>
+<tr><td><a href="#person">사람별 판정표<span id="s-person"></span></a></td></tr>
+<tr><td><a href="#month">월별 합계<span id="s-month"></span></a></td></tr>
+<tr><td><a href="#day">근무일별 표<span id="s-day"></span></a></td></tr>
+<tr class="grp"><th scope="colgroup">모아 보기</th></tr>
+<tr><td><a href="#check">계산식 확인과 근거<span id="s-check"></span></a></td></tr>
+<tr><td><a href="#list">판정한 거래처 목록<span id="s-list"></span></a></td></tr>
+</tbody></table><p class="lawd"><b>법령 확인 기준일</b><time datetime="2026-12-26">2026. 12. 26.</time><span>이후 개정된 내용은 반영되지 않았습니다.</span></p></nav>
+<div id="app">
+<div id="sh-gates" hidden><div class="w"><ol></ol></div></div>
+<div id="v-upload"><div class="w io"><div>
+<p class="s" id="sh-ex" style="margin-bottom:14px"></p>
+<section class="f"><h2>기본 정보</h2><div class="g"><label class="t">거래처 이름<input id="who" autocomplete="off"><small>목록에 저장할 때 씁니다</small></label></div></section>
+<section class="f"><h2>근무 자료</h2><p class="s">일용직 근무 자료와 고객개요 시트를 읽어 사람별 근무기간을 계산합니다. 파일은 이 브라우저 안에서만 처리되며 외부로 전송되지 않습니다.</p>
+<div id="drop" class="drop" tabindex="0" role="button"><b>엑셀 파일을 여기에 끌어다 놓으세요</b><small>또는 눌러서 파일 선택(.xlsx, .xls, .csv)</small><input id="file" type="file" accept=".xlsx,.xlsm,.xls,.csv" class="hidden"></div>
+<div id="srcBox" class="row" hidden><div class="h"><h3 id="fileName"></h3><button type="button" id="btnRemap">시트·열 다시 선택</button></div><p class="s" id="srcInfo"></p></div></section>
+<section class="f"><h2>판정 기준</h2><div class="g">
+<label class="t">하는 일<select id="optJob">
           <option value="general">일반 (3개월 기준)</option>
           <option value="construction">건설공사 (1년 기준)</option>
           <option value="cargo">하역작업 (기간 기준 없음)</option>
-        </select></label>
-      <label>일당 지급 방식
-        <select id="optPay">
+        </select></label><label class="t">일당 지급 방식<select id="optPay">
           <option value="month">한 달분을 모아서 지급</option>
           <option value="week">일주일분을 모아서 지급 (주급)</option>
           <option value="day">일한 날마다 지급</option>
-        </select></label>
-      <label id="weekEndBox" class="hidden">한 주의 마지막 날
-        <select id="optWeekEnd">
+        </select></label><label class="t" id="weekEndBox">한 주의 마지막 날<select id="optWeekEnd">
           <option value="0">일요일 (월~일)</option>
           <option value="1">월요일 (화~월)</option>
           <option value="2">화요일 (수~화)</option>
@@ -235,102 +158,137 @@ tr.total .basis{color:inherit}
           <option value="4">목요일 (금~목)</option>
           <option value="5">금요일 (토~금)</option>
           <option value="6">토요일 (일~토)</option>
-        </select></label>
-    </div>
-    <p id="ruleText"></p>
-    <p class="hint" id="ruleHint"></p>
-    <p class="hint" id="payHint"></p>
-  </div>
-
-  <section id="result" class="sect hidden">
-    <h2>판정 결과</h2>
-    <div class="bar">
-      <div class="info">
-        <span class="file" id="fileName"></span>
-        <span class="src" id="srcInfo"></span>
-      </div>
-      <button id="btnRemap">시트·열 다시 선택</button>
-      <button id="btnExport" class="primary">결과 엑셀 내려받기</button>
-    </div>
-    <div class="board">
-      <div>
-        <div class="lbl">일용직 아님(상용 검토)</div>
-        <div class="val"><span id="nWarn">0</span><small>명</small></div>
-      </div>
-      <dl>
-        <div><dt>전체 인원</dt><dd id="nTotal">0</dd></div>
-        <div><dt>일용직</dt><dd id="nOk">0</dd></div>
-        <div><dt>입사일 적용 인원</dt><dd id="nHire">0</dd></div>
-        <div><dt>일용직 소득세 / 지방소득세 합계</dt><dd id="nTax">-</dd></div>
-      </dl>
-    </div>
-    <div class="notes" id="notes"></div>
-    <div class="tabs" role="tablist">
-      <button data-view="person" class="active">사람별 판정표</button>
-      <button data-view="month">월별 합계 (원천4 집계용)</button>
-      <button data-view="day">근무일별 표</button>
-    </div>
-    <div class="filters" id="filters">
-      <input type="search" id="q" placeholder="성명 검색" aria-label="성명 검색">
-      <label class="chk"><input type="checkbox" id="onlyWarn"> 상용 검토 대상만 보기</label>
-    </div>
-    <div class="meta">
-      <p class="caption hidden" id="viewCaption"></p>
-      <span class="basis" id="viewCount"></span>
-    </div>
-    <div class="tablebox">
-      <table>
-        <thead><tr id="thead"></tr></thead>
-        <tbody id="tbody"></tbody>
-      </table>
-    </div>
-  </section>
-
-  <footer class="lawnote">
-    세법 기준일 2026년 12월 26일 (2026년 귀속). 소득세법 제47조·제59조·제86조·제129조·제134조, 같은 법 시행령 제20조, 지방세법 제103조의13, 국고금 관리법 제47조, 지방세기본법 제59조의 현행 조문.
-  </footer>
-</div>
-
+        </select></label></div></section></div>
+<aside class="asd" aria-label="판정 근거"><div><h2>판정 근거</h2><ul class="why"><li id="ruleText"></li><li class="s" id="ruleHint"></li><li class="s" id="payHint"></li></ul></div>
+<div id="sumBox" hidden><h2>판정 결과</h2><table style="margin-top:10px"><tbody>
+<tr class="on"><td>일용직 아님(상용 검토)</td><td class="num"><span id="nWarn">0</span>명</td></tr><tr><td>일용직</td><td class="num"><span id="nOk">0</span>명</td></tr><tr><td>전체 인원</td><td class="num"><span id="nTotal">0</span>명</td></tr><tr><td>입사일 적용 인원</td><td class="num"><span id="nHire">0</span>명</td></tr><tr><td>소득세 / 지방소득세</td><td class="num" id="nTax">-</td></tr></tbody></table><p class="s W" id="notes" style="margin-top:10px"></p></div>
+<div data-keep></div></aside></div></div>
+<div id="result" class="w vw" hidden><h2 id="viewTitle"></h2><p class="s" id="viewCaption"></p>
+<div class="lf" id="filters" style="align-items:center"><input type="search" id="q" placeholder="성명 찾기" aria-label="성명 찾기"><label class="c" style="margin:0"><input type="checkbox" id="onlyWarn"><span>상용 검토 대상만 보기</span></label></div>
+<p class="s" id="viewCount" style="margin-top:10px"></p>
+<div class="scroll"><table id="big"><thead><tr id="thead"></tr></thead><tbody id="tbody"></tbody></table></div>
+<div class="btns" style="margin-top:18px"><button type="button" class="p" id="btnExport">결과 엑셀 저장</button></div></div>
+<div id="v-check" class="w vw" hidden><h2>계산식 자동 확인</h2><p><b id="stBadge"></b></p><p class="s" style="margin-top:6px">일용근로 소득세 = (일당 − 150,000) × 6% × 45%, 하루씩 계산해 지급 1회분을 합산합니다. 합계가 1,000원 미만이면 0. 지방소득세 = 소득세 × 10%. 각각 10원 미만 버림.</p>
+<div class="scroll" style="margin-top:12px"><table><thead><tr><th>시험 조건</th><th class="num">기대 소득세</th><th class="num">계산 소득세</th><th class="num">기대 지방소득세</th><th class="num">계산 지방소득세</th><th>결과</th></tr></thead><tbody id="stBody"></tbody></table></div>
+<section style="margin-top:34px"><h2>근거와 한계</h2><ul class="law"><li>소득세법 제47조·제59조·제86조·제129조·제134조, 같은 법 시행령 제20조, 지방세법 제103조의13, 국고금 관리법 제47조, 지방세기본법 제59조의 현행 조문.</li><li>신고 전 검토를 돕는 도구입니다. 상용 여부는 실제 고용관계로 판단하세요.</li></ul></section></div>
 <div id="overlay" class="overlay hidden">
   <div class="modal" role="dialog" aria-modal="true" aria-labelledby="mTitle">
-    <header><h2 id="mTitle">계산에 사용할 시트 확인</h2></header>
+    <div class="mh"><h2 id="mTitle">계산에 사용할 시트 확인</h2></div>
     <div class="body">
-      <div class="role" id="roleDaily">
-        <h3>① 일용직 근무 자료 <span class="basis">(원래 시트명: 원천2_일용직)</span></h3>
-        <p class="msg" id="msgDaily"></p>
-        <div class="grid">
-          <label>시트<select id="dSheet"></select></label>
-          <label>제목(헤더) 행 번호<input type="number" id="dHeader" min="1"></label>
-          <label>성명 열<select id="dName"></select></label>
-          <label>주민번호/사번 열 (선택)<select id="dId"></select></label>
-          <label>근무일자 열<select id="dDate"></select></label>
-          <label>근무월 열 (일자 없을 때)<select id="dMonth"></select></label>
-          <label>귀속연도 열 (근무월이 숫자만일 때)<select id="dYear"></select></label>
-          <label>일당 열 (소득세 계산용)<select id="dWage"></select></label>
+      <div class="row" id="roleDaily">
+        <h3>① 일용직 근무 자료 <span class="s">(원래 시트명: 원천2_일용직)</span></h3>
+        <p class="s" id="msgDaily"></p>
+        <div class="g">
+          <label class="t">시트<select id="dSheet"></select></label>
+          <label class="t">제목(헤더) 행 번호<input type="number" id="dHeader" min="1"></label>
+          <label class="t">성명 열<select id="dName"></select></label>
+          <label class="t">주민번호/사번 열 (선택)<select id="dId"></select></label>
+          <label class="t">근무일자 열<select id="dDate"></select></label>
+          <label class="t">근무월 열 (일자 없을 때)<select id="dMonth"></select></label>
+          <label class="t">귀속연도 열 (근무월이 숫자만일 때)<select id="dYear"></select></label>
+          <label class="t">일당 열 (소득세 계산용)<select id="dWage"></select></label>
         </div>
         <div class="preview" id="pvDaily"></div>
       </div>
-      <div class="role" id="roleCust">
-        <h3>② 고객개요 (입사일) <span class="basis">(원래 시트명: 고객개요)</span></h3>
-        <p class="msg" id="msgCust"></p>
-        <div class="grid">
-          <label>시트<select id="cSheet"></select></label>
-          <label>제목(헤더) 행 번호<input type="number" id="cHeader" min="1"></label>
-          <label>성명 열<select id="cName"></select></label>
-          <label>주민번호/사번 열 (선택)<select id="cId"></select></label>
-          <label>입사일 열<select id="cHire"></select></label>
+      <div class="row" id="roleCust">
+        <h3>② 고객개요 (입사일) <span class="s">(원래 시트명: 고객개요)</span></h3>
+        <p class="s" id="msgCust"></p>
+        <div class="g">
+          <label class="t">시트<select id="cSheet"></select></label>
+          <label class="t">제목(헤더) 행 번호<input type="number" id="cHeader" min="1"></label>
+          <label class="t">성명 열<select id="cName"></select></label>
+          <label class="t">주민번호/사번 열 (선택)<select id="cId"></select></label>
+          <label class="t">입사일 열<select id="cHire"></select></label>
         </div>
         <div class="preview" id="pvCust"></div>
       </div>
     </div>
-    <footer>
+    <div class="mf">
       <span class="q" id="mQuestion">이 시트의 내용으로 계산을 진행할까요?</span>
-      <button id="mCancel">취소</button>
-      <button id="mOk" class="primary">이대로 계산</button>
-    </footer>
+      <button type="button" id="mCancel">취소</button>
+      <button type="button" id="mOk" class="p">이대로 계산</button>
+    </div>
   </div>
 </div>
 
+<div id="v-list" class="w vw" hidden></div>
+</div></div>
+<script id="sh-js">
+/* 판단기 틀 — 메뉴 이동, 예시 불러오기, 목록에 저장, 새로 작성, 파일 열기, 저장 목록. 원본: 홈페이지/판단기틀/판단기틀.js
+   Shell({key,file,noun,nameId,main,get,set,blank,ex,head,side,gates,cols,sum,keep,onview,draft,note})
+   화면은 <div id="v-메뉴이름">, 메뉴는 .side a[href="#메뉴이름"], 저장 목록은 <div id="v-list"> */
+function Shell(o){
+  const $=i=>document.getElementById(i),E=v=>String(v??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt()+';');
+  const LK='sh-list-'+o.key,DK='sh-draft-'+o.key,noun=o.noun||'계산',views=[...document.querySelectorAll('.side a[href^="#"]')].map(a=>a.getAttribute('href').slice(1));
+  let recs=[],id=null,isEx=false,view=o.main,undo=null;
+  const read=()=>{try{const a=JSON.parse(localStorage.getItem(LK));return Array.isArray(a)?a:[]}catch{return[]}};
+  const write=a=>{localStorage.setItem(LK,JSON.stringify(a));recs=a};
+  recs=read();
+  const day=t=>{const d=new Date(t);return`${d.getFullYear()}. ${d.getMonth()+1}. ${d.getDate()}.`};
+  const say=(t,btns=[])=>{for(const e of[$('sh-hm'),...document.querySelectorAll('.sh-msg')])if(e)e.textContent=t;for(const[n,f]of btns){const b=document.createElement('button');b.type='button';b.textContent=n;b.onclick=f;$('sh-hm').append(b)}};
+  const save=(name,data,type)=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([data],{type}));a.download=name.replace(/[^\p{L}\p{N} ._-]/gu,'');a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5e3);say(a.download+' 저장을 요청했습니다.')};
+  const name=()=>($(o.nameId)?.value||'').trim();
+
+  /* 상단 단추 */
+  const pre=$('sh-pre');if(pre){pre.insertAdjacentHTML('beforeend',(o.ex||[]).map((e,i)=>`<option value="${i}">${E(e[0])}</option>`).join(''));pre.onchange=()=>{const v=pre.value;pre.value='';if(v==='')return;load(o.ex[v][1],null,true);say('');go(o.main)}}
+  function load(s,rid,ex){id=rid||null;isEx=!!ex;o.set(structuredClone(s));refresh()}
+  $('sh-new').onclick=()=>{undo=[o.get(),id,isEx];load(o.blank());say('새 양식입니다.',[['이전 입력 되돌리기',()=>{load(...undo);say('되돌렸습니다.')}]]);go(o.main);$(o.nameId)?.focus()};
+  const file=$('sh-file');$('sh-load').onclick=()=>file.click();
+  file.onchange=async()=>{const f=file.files[0];file.value='';if(!f)return;
+    try{const j=JSON.parse(await f.text());if(j.app!==o.key)throw 0;
+      if(Array.isArray(j.list)){let n=0;const a=read();for(const r of j.list){if(!r||typeof r.id!=='string'||!r.s||!Array.isArray(r.c))continue;const k=a.findIndex(x=>x.id===r.id);if(k>=0&&a[k].at>=r.at)continue;if(k>=0)a[k]=r;else a.push(r);n++}write(a);go('list');refresh();say(`백업에서 ${n}건을 불러왔습니다. 이미 있는 것은 더 최근 것을 남겼습니다.`);return}
+      if(!j.state)throw 0;load(j.state);go(o.main);say(f.name+' 파일을 불러왔습니다.')}
+    catch{say('이 도구에서 저장한 입력 파일이 아닙니다.')}};
+  const put=rid=>{const r={id:rid,at:Date.now(),n:name(),c:o.sum().map(String),s:o.get()};try{write([...read().filter(x=>x.id!==rid),r]);id=rid;isEx=false;refresh();say(`목록에 저장했습니다: ${r.n}`)}catch{say('목록에 저장하지 못했습니다. 입력 파일로 저장해 두고 다시 시도하세요.')}};
+  const rid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
+  $('sh-keep').onclick=()=>{const no=o.canSave?.();if(no){say(no);return}
+    if(!name()){say(`${o.nameLabel||'이름'}을(를) 넣어야 목록에 저장할 수 있습니다.`.replace('을(를)',jo(o.nameLabel||'이름')));go(o.main);$(o.nameId)?.focus();return}
+    if(id&&recs.some(x=>x.id===id))return put(id);const same=recs.find(x=>x.n===name());if(!same)return put(rid());
+    say('같은 이름이 이미 목록에 있습니다.',[['덮어쓰기',()=>put(same.id)],['따로 저장',()=>put(rid())]])};
+  const jo=w=>(w.charCodeAt(w.length-1)-44032)%28?'을':'를';
+
+  /* 결과 보관 */
+  document.querySelectorAll('[data-keep]').forEach(b=>{b.innerHTML='<h2>결과 보관</h2><p class="s" style="margin:4px 0 12px">입력 파일(.json)은 나중에 ‘파일 열기’로 다시 불러옵니다.</p><div class="btns"></div><p class="s sh-msg" role="status"></p>';
+    const add=(t,f,p)=>{const x=document.createElement('button');x.type='button';x.textContent=t;x.onclick=f;if(p)x.className='p';b.querySelector('.btns').append(x)};
+    (o.keep||[]).forEach(([t,f],i)=>add(t,f,!i));add('입력 파일 저장',saveIn,!(o.keep||[]).length);add('인쇄',()=>print())});
+  function saveIn(){save(`${o.file}_입력_${name()||'이름없음'}.json`,JSON.stringify({app:o.key,state:o.get()},null,1),'application/json')}
+
+  /* 저장 목록 */
+  const cols=[o.nameLabel||'이름',...o.cols,'저장일',''];
+  if($('v-list')){$('v-list').innerHTML=`<h2>저장한 ${E(noun)} 목록</h2><p class="s">이 브라우저에 저장됩니다. 브라우저 기록을 지우면 함께 사라지니 ‘전체 백업 저장’으로 보관하세요.${o.note?' '+E(o.note):''}</p>
+  <div class="lf"><input type="search" id="sh-lq" placeholder="${E(o.nameLabel||'이름')} 찾기" aria-label="목록에서 찾기"><select id="sh-lo" aria-label="정렬"><option value="at">최근 저장순</option><option value="n">이름순</option></select></div>
+  <table class="stack" id="sh-lt"><thead><tr>${cols.map(c=>`<th>${E(c)}</th>`).join('')}</tr></thead><tbody></tbody></table>
+  <div class="btns" style="margin-top:18px"><button type="button" id="sh-csv">목록 엑셀용(.csv) 저장</button><button type="button" id="sh-bk">전체 백업 저장</button><button type="button" id="sh-rs">백업 불러오기</button></div>`;
+    $('sh-lq').oninput=$('sh-lo').oninput=list;$('sh-rs').onclick=()=>file.click();
+    $('sh-bk').onclick=()=>recs.length?save(`${o.file}_목록_백업.json`,JSON.stringify({app:o.key,list:recs},null,1),'application/json'):say('저장한 것이 없습니다.');
+    $('sh-csv').onclick=()=>{const q=v=>{v=String(v??'');if(/^[=+\-@]/.test(v)&&!/^-?[\d,.]+원?$/.test(v))v="'"+v;return'"'+v.replace(/"/g,'""')+'"'};save(`${o.file}_목록.csv`,'\ufeff'+[cols.slice(0,-1),...rows().map(r=>[r.n,...r.c,day(r.at)])].map(r=>r.map(q).join(',')).join('\r\n'),'text/csv')};
+    $('sh-lt').onclick=e=>{const d=e.target.dataset,r=recs.find(x=>x.id===(d.op||d.rm));if(!r)return;
+      if(d.op){load(r.s,r.id);go(o.main);say(`열었습니다: ${r.n}`);return}
+      if(!d.ok){e.target.dataset.ok=1;e.target.textContent='한 번 더 눌러 삭제';e.target.classList.add('N');return}
+      write(read().filter(x=>x.id!==r.id));if(id===r.id)id=null;refresh();list();say(`삭제했습니다: ${r.n}`,[['되돌리기',()=>{write([...read(),r]);refresh();list();say('되돌렸습니다.')}]])}}
+  function rows(){const q=$('sh-lq').value.trim().toLowerCase();return recs.filter(r=>!q||r.n.toLowerCase().includes(q)).sort((a,b)=>$('sh-lo').value==='n'?a.n.localeCompare(b.n,'ko'):b.at-a.at)}
+  function list(){const R=rows();$('sh-lt').tBodies[0].innerHTML=R.map(r=>`<tr>${[`<b>${E(r.n)}</b>`,...r.c.map(E),day(r.at),`<div class="btns"><button type="button" data-op="${E(r.id)}">열기</button><button type="button" data-rm="${E(r.id)}">삭제</button></div>`].map((c,i)=>`<td data-l="${E(cols[i])}">${c}</td>`).join('')}</tr>`).join('')||`<tr><td colspan="${cols.length}">${recs.length?'찾는 이름이 없습니다.':'아직 저장한 것이 없습니다. 위의 ‘목록에 저장’을 누르면 여기에 모입니다.'}</td></tr>`}
+
+  /* 메뉴 이동과 상단 표시 */
+  function show(){const k=location.hash.slice(1);view=views.includes(k)?k:o.main;for(const v of views){const e=$('v-'+v);if(e)e.hidden=v!==view;const a=document.querySelector(`.side a[href="#${v}"]`);v===view?a.setAttribute('aria-current','page'):a.removeAttribute('aria-current')}
+    if(view==='list')list();o.onview?.(view);refresh()}
+  function go(v){if(location.hash.slice(1)!==v)location.hash=v;show()}
+  addEventListener('hashchange',()=>{show();scrollTo(0,0)});
+  document.querySelector('.side').addEventListener('click',e=>{if(e.target.closest('a'))say('')});
+  function refresh(){const[a,b]=view==='list'?[`저장한 ${noun} ${recs.length}건`,recs.length?'열어서 이어서 고치거나 엑셀용 파일로 저장할 수 있습니다.':'위의 ‘목록에 저장’을 누르면 여기에 모입니다.']:o.head(view);
+    $('sh-vd').textContent=a;$('sh-vs').textContent=b;const s={list:`${recs.length}건`,...o.side?.()};for(const k in s){const e=$('s-'+k);if(e)e.textContent=s[k]??''}
+    const g=$('sh-gates'),L=o.gates?.(view);if(g){g.hidden=!L;if(L)g.querySelector('ol').innerHTML=L.map(([n,t,c])=>`<li class="${c||''}">${E(n)}<b>${E(t)}</b></li>`).join('')}
+    const x=$('sh-ex');if(x){x.textContent=isEx?'예시 데이터입니다. 값을 고치거나 ‘새로 작성’으로 시작하세요.':'';x.hidden=!isEx}
+    if(o.draft!==false)try{localStorage.setItem(DK,JSON.stringify({id,isEx,s:o.get()}))}catch{}}
+  let tm;const later=()=>{clearTimeout(tm);tm=setTimeout(refresh,0)};
+  const app=$('app');for(const t of['input','change','click','submit'])app.addEventListener(t,e=>{if(t==='input'&&e.target.id===o.nameId)isEx=false;if(view!=='list')later()});
+
+  let d=null;if(o.draft!==false)try{d=JSON.parse(localStorage.getItem(DK))}catch{}
+  try{if(d?.s){o.set(d.s);id=d.id;isEx=!!d.isEx}else throw 0}catch{if(o.ex?.length&&o.draft!==false){o.set(structuredClone(o.ex[0][1]));isEx=true}else if(o.draft!==false)o.set(o.blank())}
+  show();
+  return{say,refresh,go,save,saveIn,name};
+}
+</script>
 <script>
 (() => {
 'use strict';
@@ -565,6 +523,7 @@ function analyzeSheet(sheetName, rows){
 }
 
 /* ---------- 상태 ---------- */
+let shell = null;
 let S = null; // {fileName, sheets:{name:analysis}, order:[], cfg, auto}
 
 const $ = id => document.getElementById(id);
@@ -703,7 +662,7 @@ function setMessages(){
   } else {
     t = `직접 선택한 '${cD.sheet}' 시트를 사용합니다.`;
   }
-  mD.textContent = t; mD.className = 'msg' + (warn?' warn':'');
+  mD.textContent = t; mD.className = 's' + (warn?' W':'');
   // 고객개요
   warn=false;
   if (!cC.sheet){
@@ -719,7 +678,7 @@ function setMessages(){
   } else {
     t = `직접 선택한 '${cC.sheet}' 시트를 사용합니다.`;
   }
-  mC.textContent = t; mC.className = 'msg' + (warn?' warn':'');
+  mC.textContent = t; mC.className = 's' + (warn?' W':'');
 
   const names = [cD.sheet, cC.sheet].filter(Boolean).map(n=>`'${n}'`);
   $('mQuestion').textContent = `${[...new Set(names)].join(', ')} 시트의 내용으로 계산을 진행할까요?`;
@@ -919,9 +878,10 @@ function runCompute(keepView){
   $('nTax').textContent = taxed.length
     ? `${won(taxed.reduce((s,r)=>s+r.taxSum,0))} / ${won(taxed.reduce((s,r)=>s+r.localSum,0))}`
     : '-';
-  $('result').classList.remove('hidden');
-  if (!keepView){ view = 'person'; sortKey = 'default'; sortDir = 1; }
+  $('srcBox').hidden = $('sumBox').hidden = false;
+  if (!keepView){ sortKey = 'default'; sortDir = 1; }
   renderTable();
+  shell?.refresh();
 }
 
 /* ---------- 결과 표 (탭 3개) ---------- */
@@ -954,7 +914,7 @@ const VIEWS = {
     ],
   },
   month: {
-    title: '월별 합계', empty: '일용직으로 판정된 근무 자료가 없습니다.', filters: false,
+    title: '월별 합계(원천4 집계용)', empty: '일용직으로 판정된 근무 자료가 없습니다.', filters: false,
     get caption(){ return '원천징수이행상황신고서 일용근로(A03) 집계용 — 일용직으로 보는 근무일만, ' + (opt().pay==='week' ? '주급을 지급한 달(그 주의 마지막 날)' : '근무일이 속한 달') + ' 기준으로 합산합니다. 상용 검토 대상은 전환 전 달까지만 넣고, 전환된 달부터는 오른쪽 일반급여 칸에 따로 보여줍니다.'; },
     rows: () => MONTH_ROWS,
     defaultSort: (a,b)=> a.ym-b.ym,
@@ -998,7 +958,7 @@ let view = 'person', sortKey = 'default', sortDir = 1;
 
 function renderTable(){
   const V = VIEWS[view];
-  document.querySelectorAll('.tabs button').forEach(b=>b.classList.toggle('active', b.dataset.view===view));
+  $('viewTitle').textContent = V.title;
   $('filters').classList.toggle('hidden', !V.filters);
   $('viewCaption').textContent = V.caption || '';
   $('viewCaption').classList.toggle('hidden', !V.caption);
@@ -1024,11 +984,8 @@ $('thead').addEventListener('click', e=>{
   if (sortKey===k) sortDir*=-1; else { sortKey=k; sortDir=1; }
   renderTable();
 });
-document.querySelectorAll('.tabs button').forEach(b=>b.addEventListener('click', ()=>{
-  view = b.dataset.view; sortKey='default'; sortDir=1; renderTable();
-}));
 ['optJob','optPay','optWeekEnd'].forEach(id=>$(id).addEventListener('change', ()=>{
-  renderRule(); if (S && !$('result').classList.contains('hidden')) runCompute(true);
+  renderRule(); if (S && RESULT.length) runCompute(true);
 }));
 renderRule();
 $('q').addEventListener('input', renderTable);
@@ -1089,12 +1046,54 @@ $('btnExport').addEventListener('click', ()=>{
   }).join('');
   const b = $('stBadge');
   b.className = 'tag ' + (allOk ? 'ok' : 'warn');
+  $('s-check').textContent = allOk ? '모두 통과' : '확인 실패';
   b.textContent = allOk ? `시험값 ${CASES.length}건 모두 통과` : '계산식 확인 실패 — 결과를 사용하지 마세요';
 })();
+
+// ---------- 판단기 틀 연결 ----------
+// 목록과 입력 파일에는 계산에 쓰는 열만 남긴다. 주민등록번호는 뒷자리 첫 숫자까지만 저장한다.
+const shortId = v => { const d = String(v??'').replace(/\D/g,''); return d.length>=13 ? d.slice(0,6)+'-'+d[6]+'******' : cellText(v); };
+function pack(){
+  if (!S || !RESULT.length) return null;
+  const D = S.cfg.daily, C = S.cfg.cust, pick = (sheet, c, ks) => { const R = S.sheets[sheet].rows, use = ks.filter(k=>c[k]>=0);
+    return {sheet, ks:use, rows:R.slice(c.headerRow).map((r,i)=>use.map(k=> k==='id' && i ? shortId((r||[])[c.id]) : (r||[])[c[k]] ?? ''))}; };
+  return {fileName:S.fileName, date1904, daily:pick(D.sheet, D, ['name','id','date','month','year','wage']), cust:C.sheet ? pick(C.sheet, C, ['name','id','hire']) : null};
+}
+function unpack(p){
+  const sheets = {}, order = [], mk = x => { const cols = {name:-1,id:-1,date:-1,month:-1,year:-1,hire:-1,wage:-1}; x.ks.forEach((k,i)=>cols[k]=i);
+    const n = sheets[x.sheet] ? x.sheet+' (입사일)' : x.sheet; sheets[n] = {...analyzeSheet(n, x.rows), headerRow:0, cols}; order.push(n); return {sheet:n, headerRow:0, ...cols}; };
+  date1904 = !!p.date1904;
+  const daily = mk(p.daily), cust = p.cust ? mk(p.cust) : {sheet:null};
+  S = {fileName:p.fileName, sheets, order, cfg:{daily, cust}, auto:{exactD:daily.sheet, exactC:cust.sheet, dSheet:daily.sheet, cSheet:cust.sheet}};
+}
+function clearAll(){ S = null; RESULT = []; DAY_ROWS = []; MONTH_ROWS = []; $('srcBox').hidden = $('sumBox').hidden = true; renderTable(); }
+const days = (name, id, from, n, wage) => { const s = parseDate(from), a = []; for (let i=0; a.length<n; i++) if ((s+i+4)%7) a.push([name, id, fmt(s+i), wage]); return a; };
+const sample = (who, list, hires, o) => ({who, job:'general', pay:'month', weekEnd:'0', ...o, data:{fileName:'예시 자료', date1904:false,
+  daily:{sheet:DAILY_NAME, ks:['name','id','date','wage'], rows:[['성명','사번','근무일자','일당'], ...list.flat()]},
+  cust:hires ? {sheet:CUST_NAME, ks:['name','id','hire'], rows:[['성명','사번','입사일'], ...hires]} : null}});
+shell = Shell({
+  key:'daily-worker', file:'일용직판정', noun:'판정', nameId:'who', nameLabel:'거래처 이름', main:'upload', draft:false,
+  note:'주민등록번호는 뒷자리 첫 숫자까지만 저장합니다.',
+  ex:[
+    ['3개월을 넘긴 사람이 있는 식당', sample('다온식당', [days('김하늘','A01','2026-03-02',90,180000), days('이서준','A02','2026-05-04',12,200000), days('박지우','A03','2026-06-01',20,150000)], [['김하늘','A01','2026-03-02']])],
+    ['건설현장(1년 기준)', sample('한빛건설', [days('최도윤','B01','2026-01-05',150,230000), days('정하윤','B02','2026-04-01',40,210000)], null, {job:'construction'})],
+    ['주급으로 주는 물류창고', sample('미래물류', [days('오시우','C01','2026-07-01',30,190000), days('한지민','C02','2026-07-06',18,170000)], null, {pay:'week'})]
+  ],
+  blank:() => ({who:'', job:'general', pay:'month', weekEnd:'0', data:null}),
+  get:() => ({who:$('who').value, job:$('optJob').value, pay:$('optPay').value, weekEnd:$('optWeekEnd').value, data:pack()}),
+  set:s => { $('who').value = s.who||''; $('optJob').value = s.job; $('optPay').value = s.pay; $('optWeekEnd').value = s.weekEnd; $('q').value = ''; $('onlyWarn').checked = false; renderRule(); if (s.data){ unpack(s.data); runCompute(); } else clearAll(); },
+  onview:v => { const t = v in VIEWS; $('result').hidden = !t; if (t){ view = v; sortKey='default'; sortDir=1; renderTable(); } },
+  head:() => { if (!RESULT.length) return ['근무 자료를 올리세요', '엑셀 근무 자료로 사람별 근무기간을 계산해 일용직 여부와 일용근로 소득세를 확인합니다.'];
+    const w = RESULT.filter(r=>r.commercial).length; return [w ? `상용 검토 ${w}명` : '모두 일용직입니다', `전체 ${RESULT.length}명 중 일용직 ${RESULT.length-w}명. 기준: ${JOBS[opt().job].label}, ${payLabel(opt())}. 소득세 / 지방소득세 합계 ${$('nTax').textContent}`]; },
+  side:() => RESULT.length ? {upload:S.fileName, person:`${RESULT.length}명`, month:`${MONTH_ROWS.length}개월`, day:`${DAY_ROWS.length}건`} : {upload:'입력 전', person:'', month:'', day:''},
+  gates:v => v==='upload' && RESULT.length ? [['상용 검토', $('nWarn').textContent+'명', +$('nWarn').textContent ? 'bad' : ''], ['일용직', $('nOk').textContent+'명', 'good'], ['전체 인원', RESULT.length+'명'], ['총지급액(일용분)', won(MONTH_ROWS.reduce((a,r)=>a+r.wage,0))+'원']] : null,
+  keep:[['결과 엑셀 저장', () => $('btnExport').click()]],
+  canSave:() => !RESULT.length && '근무 자료를 올려야 목록에 저장할 수 있습니다.',
+  cols:['인원', '상용 검토', '소득세 / 지방소득세'], sum:() => [RESULT.length+'명', $('nWarn').textContent+'명', $('nTax').textContent]
+});
 
 // 테스트·디버그용
 window.__dw = { loadWorkbook, span, parseDate, fmt, get result(){ return RESULT; }, get days(){ return DAY_ROWS; }, get months(){ return MONTH_ROWS; }, get state(){ return S; } };
 })();
 </script>
-</body>
-</html>
+</body></html>
